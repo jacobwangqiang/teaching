@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>课堂扫码签到系统</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-light: #dbeafe;
+      --success: #059669;
+      --success-light: #d1fae5;
+      --warning: #d97706;
+      --warning-light: #fef3c7;
+      --danger: #dc2626;
+      --danger-light: #fee2e2;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 通用按钮 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+    .btn-success:hover:not(:disabled) {
+      background: #047857;
+    }
+    .btn-warning {
+      background: var(--warning);
+      color: #fff;
+    }
+    .btn-warning:hover:not(:disabled) {
+      background: #b45309;
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: #b91c1c;
+    }
+    .btn-outline {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: var(--surface-alt);
+      border-color: #94a3b8;
+    }
+    .btn-lg {
+      padding: 14px 28px;
+      font-size: 18px;
+      border-radius: 12px;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+
+    /* ==================== 教师大屏端样式 ==================== */
+    .teacher-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 22px;
+      gap: 16px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-badge {
+      background: var(--text);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .course-title-display {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .status-idle { background: #e2e8f0; color: #334155; }
+    .status-active { background: var(--success-light); color: #065f46; }
+    .status-paused { background: var(--warning-light); color: #92400e; }
+    .status-ended { background: #e2e8f0; color: #475569; }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: pulse 1.4s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(5, 150, 105, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .teacher-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1024px) {
+      .teacher-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 左侧二维码主舞台 */
+    .qr-stage {
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .qr-config-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+
+    .qr-config-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .qr-config-bar input,
+    .qr-config-bar select {
+      padding: 6px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .qr-frame {
+      width: 390px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border: 4px solid var(--text);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    .qr-frame img,
+    .qr-frame canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+      display: block;
+    }
+
+    .qr-placeholder {
+      padding: 24px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .qr-placeholder-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .countdown-wrap {
+      width: 390px;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .countdown-text {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .countdown-num {
+      color: var(--primary);
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.25s linear;
+    }
+
+    .qr-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .qr-url-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      word-break: break-all;
+      max-width: 460px;
+    }
+
+    /* 右侧统计与名单 */
+    .stats-panel {
+      gap: 16px;
+    }
+
+    .kpi-box {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .kpi-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 15px;
+      opacity: 0.85;
+      font-weight: 600;
+    }
+
+    .kpi-numbers {
+      font-size: 46px;
+      font-weight: 900;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-numbers span.total {
+      font-size: 26px;
+      opacity: 0.75;
+      font-weight: 700;
+    }
+
+    .kpi-rate {
+      text-align: right;
+    }
+
+    .kpi-percent {
+      font-size: 38px;
+      font-weight: 900;
+      color: #34d399;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-missing {
+      font-size: 14px;
+      opacity: 0.9;
+      margin-top: 4px;
+    }
+
+    /* 最新签到滚动提示条 */
+    .ticker-card {
+      background: var(--success-light);
+      border: 1.5px solid #6ee7b7;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+      min-height: 52px;
+    }
+
+    .ticker-tag {
+      background: var(--success);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .ticker-viewport {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .ticker-text {
+      display: inline-block;
+      font-size: 16px;
+      font-weight: 700;
+      color: #064e3b;
+      animation: tickerSlide 0.4s ease;
+    }
+
+    @keyframes tickerSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .list-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 160px;
+      padding: 9px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .table-scroll {
+      flex: 1;
+      min-height: 260px;
+      max-height: 430px;
+      overflow-y: auto;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-alt);
+      padding: 11px 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      border-bottom: 1.5px solid var(--border);
+      z-index: 1;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    tbody tr.new-row {
+      animation: rowFlash 2s ease;
+    }
+    @keyframes rowFlash {
+      0% { background: #a7f3d0; }
+      100% { background: transparent; }
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-qr { background: var(--primary-light); color: #1e40af; }
+    .badge-manual { background: var(--warning-light); color: #92400e; }
+
+    /* 弹窗样式 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 520px;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-field label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .form-field input {
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      outline: none;
+    }
+    .form-field input:focus {
+      border-color: var(--primary);
+    }
+
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .alert-error { background: var(--danger-light); color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success { background: var(--success-light); color: #065f46; border: 1px solid #6ee7b7; }
+    .alert-warning { background: var(--warning-light); color: #92400e; border: 1px solid #fcd34d; }
+    .alert-info { background: var(--primary-light); color: #1e40af; border: 1px solid #93c5fd; }
+
+    /* ==================== 学生手机端样式 ==================== */
+    .student-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+    }
+
+    .student-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .student-header {
+      text-align: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 14px;
+    }
+
+    .student-course {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 6px;
+    }
+
+    .student-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .student-input {
+      height: 50px;
+      font-size: 17px !important;
+    }
+
+    .result-banner {
+      text-align: center;
+      padding: 22px 16px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .result-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 900;
+    }
+
+    .result-success { background: var(--success-light); color: #065f46; }
+    .result-success .result-icon { background: var(--success); color: #fff; }
+
+    .result-error { background: var(--danger-light); color: #991b1b; }
+    .result-error .result-icon { background: var(--danger); color: #fff; }
+
+    .intercept-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 教师讲台大屏端 ==================== -->
+  <div id="teacherView" class="teacher-shell hidden">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-badge">课堂扫码签到</span>
+        <span id="courseTitleDisplay" class="course-title-display">未命名课堂</span>
+        <span id="sessionIdBadge" class="badge badge-qr">--</span>
+        <span id="statusPill" class="status-pill status-idle">未开始</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnOpenSessions" class="btn btn-outline">课堂管理 / 切换</button>
+        <button id="btnOpenManual" class="btn btn-outline">手动补录</button>
+        <button id="btnOpenIntercepts" class="btn btn-outline">防代签拦截 (<span id="interceptCount">0</span>)</button>
+        <button id="btnExportCsv" class="btn btn-success">导出 CSV / Excel 考勤表</button>
+        <button id="btnFullscreen" class="btn btn-outline">全屏投影</button>
+      </div>
+    </header>
+
+    <main class="teacher-grid">
+      <!-- 左侧：动态二维码核心区 -->
+      <section class="panel qr-stage">
+        <div class="qr-config-bar">
+          <label>
+            课程:
+            <input id="inputCourseName" type="text" value="课堂扫码考勤" style="width: 150px;" />
+          </label>
+          <label>
+            应到人数:
+            <input id="inputTotalStudents" type="number" min="1" max="2000" value="60" style="width: 72px;" />
+          </label>
+          <label>
+            刷新(秒):
+            <input id="inputRefreshInterval" type="number" min="4" max="60" value="8" style="width: 60px;" />
+          </label>
+          <label title="开启后将结合硬件/浏览器特征拦截同设备无痕代签">
+            <input id="inputStrictFingerprint" type="checkbox" checked />
+            严格防代签指纹
+          </label>
+          <label>
+            扫码地址:
+            <select id="selectBaseUrl" style="max-width: 220px;"></select>
+          </label>
+          <button id="btnSaveConfig" class="btn btn-outline btn-sm">应用</button>
+        </div>
+
+        <div id="qrFrame" class="qr-frame">
+          <div id="qrPlaceholder" class="qr-placeholder">
+            <div class="qr-placeholder-title">点击下方“开始签到”</div>
+            <div style="font-size: 15px;">系统将自动生成每 8 秒动态刷新的防代签二维码</div>
+          </div>
+          <img id="qrImage" class="hidden" alt="课堂签到二维码" />
+          <div id="qrCanvasBox" class="hidden" style="width: 100%; height: 100%;"></div>
+        </div>
+
+        <div class="countdown-wrap">
+          <div class="countdown-text">
+            <span id="countdownLabel">等待开始签到</span>
+            <span id="countdownNum" class="countdown-num">--</span>
+          </div>
+          <div class="progress-track">
+            <div id="countdownBar" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="qr-controls">
+          <button id="btnStart" class="btn btn-primary btn-lg">开始签到</button>
+          <button id="btnPause" class="btn btn-warning btn-lg hidden">暂停签到</button>
+          <button id="btnResume" class="btn btn-success btn-lg hidden">继续签到</button>
+          <button id="btnEnd" class="btn btn-danger btn-lg hidden">结束签到</button>
+          <button id="btnNewSession" class="btn btn-outline btn-lg">新建课堂</button>
+        </div>
+
+        <div id="qrUrlHint" class="qr-url-hint"></div>
+      </section>
+
+      <!-- 右侧：人数统计、滚动提示、实时名单 -->
+      <section class="panel stats-panel">
+        <div class="kpi-box">
+          <div class="kpi-main">
+            <div class="kpi-label">本堂课实时出勤</div>
+            <div class="kpi-numbers">
+              <span id="checkedCount">0</span> <span class="total">/ <span id="totalCountDisplay">60</span> 人</span>
+            </div>
+          </div>
+          <div class="kpi-rate">
+            <div id="attendanceRate" class="kpi-percent">0%</div>
+            <div class="kpi-missing">未签到: <span id="missingCount">60</span> 人</div>
+          </div>
+        </div>
+
+        <div class="ticker-card">
+          <span class="ticker-tag">最新签到</span>
+          <div class="ticker-viewport">
+            <span id="tickerText" class="ticker-text">等待学生扫码签到...</span>
+          </div>
+        </div>
+
+        <div class="list-toolbar">
+          <input id="searchRecordInput" class="search-input" type="text" placeholder="搜索已签学号或姓名..." />
+          <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
+            共 <span id="filteredCount">0</span> 条记录
+          </span>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 50px;">#</th>
+                <th>学号</th>
+                <th>姓名</th>
+                <th>签到时间</th>
+                <th>设备状态标记</th>
+                <th style="width: 60px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTableBody">
+              <tr>
+                <td colspan="6" style="text-align: center; color: #64748b; padding: 36px;">暂无签到记录</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 学生手机端 ==================== -->
+  <div id="studentView" class="student-shell hidden">
+    <div class="student-card">
+      <div class="student-header">
+        <span class="badge badge-qr">课堂扫码签到</span>
+        <div id="stuCourseName" class="student-course">正在验证二维码...</div>
+        <div id="stuSessionMeta" class="student-sub">请稍候</div>
+      </div>
+
+      <!-- 校验提示区（过期 / 拦截 / 成功） -->
+      <div id="stuResultBanner" class="result-banner hidden">
+        <div id="stuResultIcon" class="result-icon">!</div>
+        <div id="stuResultTitle" style="font-size: 19px; font-weight: 800;"></div>
+        <div id="stuResultDesc" style="font-size: 14px; opacity: 0.9;"></div>
+      </div>
+
+      <!-- 本设备已签提示条 -->
+      <div id="stuDeviceHint" class="alert-box alert-info hidden"></div>
+
+      <!-- 签到表单 -->
+      <form id="stuForm" class="hidden" style="display: flex; flex-direction: column; gap: 15px;">
+        <div id="stuFormAlert" class="alert-box alert-error hidden"></div>
+
+        <div class="form-field">
+          <label for="stuInputId">学号</label>
+          <input id="stuInputId" class="student-input" type="text" inputmode="text" autocomplete="off" placeholder="请输入您的学号" required />
+        </div>
+
+        <div class="form-field">
+          <label for="stuInputName">姓名</label>
+          <input id="stuInputName" class="student-input" type="text" autocomplete="off" placeholder="请输入您的真实姓名" required />
+        </div>
+
+        <div id="stuAutoFillTip" class="hidden" style="font-size: 12px; color: var(--success); font-weight: 600;">
+          ✓ 已自动回填您本机上次使用的学号和姓名
+        </div>
+
+        <button id="btnStuSubmit" type="submit" class="btn btn-primary btn-lg" style="width: 100%; height: 52px;">
+          提交签到
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：手动补录 ==================== -->
+  <div id="manualModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span>手动补录漏签学生</span>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('manualModal')">关闭</button>
+      </div>
+      <div id="manualAlert" class="alert-box alert-error hidden"></div>
+      <div class="form-field">
+        <label>学号</label>
+        <input id="manualStudentId" type="text" placeholder="例如：202401001" />
+      </div>
+      <div class="form-field">
+        <label>姓名</label>
+        <input id="manualStudentName" type="text" placeholder="例如：张三" />
+      </div>
+      <div class="form-field">
+        <label>补录备注（可选）</label>
+        <input id="manualNote" type="text" placeholder="例如：手机没电 / 请假返校" />
+      </div>
+      <button id="btnConfirmManual" class="btn btn-primary btn-lg">确认补录</button>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：课堂管理 & 备份 ==================== -->
+  <div id="sessionsModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 620px;">
+      <div class="modal-header">
+        <span>历史课堂切换与数据备份</span>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('sessionsModal')">关闭</button>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button id="btnDownloadBackup" class="btn btn-outline btn-sm">导出全量备份 (JSON)</button>
+        <label class="btn btn-outline btn-sm" style="cursor: pointer;">
+          恢复备份 (JSON)
+          <input id="inputRestoreBackup" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div id="sessionsListContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：防代签拦截日志 ==================== -->
+  <div id="interceptModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 600px;">
+      <div class="modal-header">
+        <span>防代签异常拦截日志</span>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('interceptModal')">关闭</button>
+      </div>
+      <div id="interceptListContainer" style="display: flex; flex-direction: column; gap: 8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 通用工具函数 ====================
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '--';
+      const d = new Date(ts);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // 兼容 HTTP 局域网环境的纯 JS 双 64 位哈希（不依赖 crypto.subtle）
+    function hashString128(str) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+    }
+
+    // 持久设备 ID（LocalStorage + Cookie + IndexedDB 三重持久化）
+    const DEVICE_KEY = 'classroom_checkin_device_id';
+
+    function readCookie(name) {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function writeCookie(name, value) {
+      document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+
+    function idbGetDeviceId() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve('');
+        try {
+          const req = indexedDB.open('checkin_device_db', 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains('kv')) {
+              req.result.createObjectStore('kv');
+            }
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction('kv', 'readonly');
+            const getReq = tx.objectStore('kv').get('deviceId');
+            getReq.onsuccess = () => resolve(getReq.result || '');
+            getReq.onerror = () => resolve('');
+          };
+          req.onerror = () => resolve('');
+        } catch (_) {
+          resolve('');
+        }
+      });
+    }
+
+    function idbSetDeviceId(val) {
+      if (!window.indexedDB) return;
+      try {
+        const req = indexedDB.open('checkin_device_db', 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains('kv')) {
+            req.result.createObjectStore('kv');
+          }
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(val, 'deviceId');
+        };
+      } catch (_) {}
+    }
+
+    async function getPersistentDeviceId() {
+      let id = localStorage.getItem(DEVICE_KEY) || readCookie(DEVICE_KEY) || (await idbGetDeviceId());
+      if (!id) {
+        id = 'DV' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 10).toUpperCase();
+      }
+      try { localStorage.setItem(DEVICE_KEY, id); } catch (_) {}
+      writeCookie(DEVICE_KEY, id);
+      idbSetDeviceId(id);
+      return id;
+    }
+
+    // 计算浏览器与硬件特征指纹（Canvas + 屏幕 + 时区 + 平台 + 语言 + WebGL）
+    function getDeviceFingerprint() {
+      const parts = [
+        navigator.userAgent || '',
+        navigator.platform || '',
+        navigator.language || '',
+        (navigator.languages || []).join(','),
+        `${screen.width}x${screen.height}x${screen.colorDepth}x${window.devicePixelRatio || 1}`,
+        String(navigator.hardwareConcurrency || ''),
+        String(navigator.deviceMemory || ''),
+        String(navigator.maxTouchPoints || 0),
+        Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+      ];
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 240;
+        canvas.height = 60;
+        const ctx = canvas.getContext('2d');
+        ctx.textBaseline = 'top';
+        ctx.font = '14px Arial';
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(10, 10, 100, 30);
+        ctx.fillStyle = '#059669';
+        ctx.fillText('QRCheckin#2026', 14, 16);
+        parts.push(canvas.toDataURL().slice(-64));
+      } catch (_) {}
+
+      try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        if (gl) {
+          const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+          if (dbg) {
+            parts.push(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || '');
+            parts.push(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+          }
+        }
+      } catch (_) {}
+
+      return 'FP' + hashString128(parts.join('|')).toUpperCase();
+    }
+
+    // 多 CDN 兜底加载前端二维码库（仅在服务端未安装 qrcode 包时启用）
+    let qrLibPromise = null;
+    function loadFallbackQrLibrary() {
+      if (window.QRCode) return Promise.resolve(window.QRCode);
+      if (qrLibPromise) return qrLibPromise;
+      const cdns = [
+        'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+        'https://cdn.bootcdn.net/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+        'https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js',
+      ];
+      qrLibPromise = new Promise((resolve, reject) => {
+        let idx = 0;
+        const tryNext = () => {
+          if (idx >= cdns.length) return reject(new Error('无法加载二维码库'));
+          const script = document.createElement('script');
+          script.src = cdns[idx++];
+          script.onload = () => (window.QRCode ? resolve(window.QRCode) : tryNext());
+          script.onerror = tryNext;
+          document.head.appendChild(script);
+        };
+        tryNext();
+      });
+      return qrLibPromise;
+    }
+
+    // ==================== 路由分发 ====================
+    const urlParams = new URLSearchParams(window.location.search);
+    const isStudentMode = Boolean(urlParams.get('s') || urlParams.get('sid') || urlParams.get('role') === 'student');
+
+    if (isStudentMode) {
+      document.getElementById('studentView').classList.remove('hidden');
+      initStudentApp();
+    } else {
+      document.getElementById('teacherView').classList.remove('hidden');
+      initTeacherApp();
+    }
+
+    // ==================== 教师大屏端逻辑 ====================
+    async function initTeacherApp() {
+      let currentSession = null;
+      let serverInfo = null;
+      let sseSource = null;
+      let qrRefreshTimer = null;
+      let countdownTimer = null;
+      let pollTimer = null;
+      let nextRefreshAt = 0;
+      let lastKnownRecordCount = 0;
+      let newestStudentId = null;
+
+      const el = {
+        courseTitleDisplay: document.getElementById('courseTitleDisplay'),
+        sessionIdBadge: document.getElementById('sessionIdBadge'),
+        statusPill: document.getElementById('statusPill'),
+        inputCourseName: document.getElementById('inputCourseName'),
+        inputTotalStudents: document.getElementById('inputTotalStudents'),
+        inputRefreshInterval: document.getElementById('inputRefreshInterval'),
+        inputStrictFingerprint: document.getElementById('inputStrictFingerprint'),
+        selectBaseUrl: document.getElementById('selectBaseUrl'),
+        qrPlaceholder: document.getElementById('qrPlaceholder'),
+        qrImage: document.getElementById('qrImage'),
+        qrCanvasBox: document.getElementById('qrCanvasBox'),
+        countdownLabel: document.getElementById('countdownLabel'),
+        countdownNum: document.getElementById('countdownNum'),
+        countdownBar: document.getElementById('countdownBar'),
+        qrUrlHint: document.getElementById('qrUrlHint'),
+        btnStart: document.getElementById('btnStart'),
+        btnPause: document.getElementById('btnPause'),
+        btnResume: document.getElementById('btnResume'),
+        btnEnd: document.getElementById('btnEnd'),
+        btnNewSession: document.getElementById('btnNewSession'),
+        checkedCount: document.getElementById('checkedCount'),
+        totalCountDisplay: document.getElementById('totalCountDisplay'),
+        attendanceRate: document.getElementById('attendanceRate'),
+        missingCount: document.getElementById('missingCount'),
+        tickerText: document.getElementById('tickerText'),
+        searchRecordInput: document.getElementById('searchRecordInput'),
+        filteredCount: document.getElementById('filteredCount'),
+        recordsTableBody: document.getElementById('recordsTableBody'),
+        interceptCount: document.getElementById('interceptCount'),
+      };
+
+      async function api(url, options = {}) {
+        const resp = await fetch(url, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || '请求失败');
+        return data;
+      }
+
+      // 1. 加载服务器信息，自动填入局域网 IP 供学生扫码
+      async function loadServerInfo() {
+        serverInfo = await api('/api/server-info');
+        const options = [];
+        const currentOrigin = window.location.origin;
+        const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(currentOrigin);
+
+        if (!isLocalhost) {
+          options.push({ label: `当前地址 (${currentOrigin})`, value: currentOrigin });
+        }
+        for (const ip of serverInfo.lanIps || []) {
+          const val = `http://${ip.address}:${serverInfo.port}`;
+          if (!options.some((o) => o.value === val)) {
+            options.push({ label: `局域网 ${ip.name} (${val})`, value: val });
+          }
+        }
+        if (isLocalhost) {
+          options.push({ label: `仅本机调试 (${currentOrigin})`, value: currentOrigin });
+        }
+
+        el.selectBaseUrl.innerHTML = options
+          .map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
+          .join('');
+      }
+
+      // 2. 初始化或恢复当前课堂会话
+      async function loadInitialSession() {
+        const listData = await api('/api/sessions');
+        if (listData.activeSessionId) {
+          try {
+            const detail = await api(`/api/sessions/${listData.activeSessionId}`);
+            setSession(detail.session);
+            return;
+          } catch (_) {}
+        }
+        // 首次使用自动创建一节默认待开始课堂
+        const created = await api('/api/sessions', {
+          method: 'POST',
+          body: JSON.stringify({
+            courseName: '课堂扫码考勤',
+            totalStudents: 60,
+            refreshInterval: 8,
+            autoStart: false,
+          }),
+        });
+        setSession(created.session);
+      }
+
+      function setSession(session) {
+        currentSession = session;
+        lastKnownRecordCount = (session.records || []).length;
+        el.inputCourseName.value = session.courseName;
+        el.inputTotalStudents.value = session.totalStudents;
+        el.inputRefreshInterval.value = session.refreshInterval;
+        el.inputStrictFingerprint.checked = session.strictFingerprint !== false;
+
+        renderTeacherState();
+        connectSse(session.id);
+
+        if (session.status === 'active') {
+          startQrLoop();
+        } else {
+          stopQrLoop();
+        }
+      }
+
+      function renderTeacherState() {
+        if (!currentSession) return;
+        const s = currentSession;
+        const records = s.records || [];
+        const checked = records.length;
+        const total = s.totalStudents || 1;
+        const rate = Math.min(100, Math.round((checked / total) * 1000) / 10);
+        const missing = Math.max(0, total - checked);
+
+        el.courseTitleDisplay.textContent = s.courseName;
+        el.sessionIdBadge.textContent = `会话 ${s.id}`;
+        el.checkedCount.textContent = checked;
+        el.totalCountDisplay.textContent = total;
+        el.attendanceRate.textContent = `${rate}%`;
+        el.missingCount.textContent = missing;
+        el.interceptCount.textContent = (s.interceptLogs || []).length;
+
+        // 状态徽章与按钮显隐
+        el.statusPill.className = 'status-pill';
+        el.btnStart.classList.add('hidden');
+        el.btnPause.classList.add('hidden');
+        el.btnResume.classList.add('hidden');
+        el.btnEnd.classList.add('hidden');
+
+        if (s.status === 'idle') {
+          el.statusPill.classList.add('status-idle');
+          el.statusPill.textContent = '未开始';
+          el.btnStart.classList.remove('hidden');
+          el.countdownLabel.textContent = '等待开始签到';
+          el.countdownNum.textContent = '--';
+          el.countdownBar.style.width = '0%';
+          showQrPlaceholder('点击下方“开始签到”', '系统将自动生成每 8 秒动态刷新的防代签二维码');
+        } else if (s.status === 'active') {
+          el.statusPill.classList.add('status-active');
+          el.statusPill.innerHTML = '<span class="pulse-dot"></span> 正在签到中';
+          el.btnPause.classList.remove('hidden');
+          el.btnEnd.classList.remove('hidden');
+        } else if (s.status === 'paused') {
+          el.statusPill.classList.add('status-paused');
+          el.statusPill.textContent = '已暂停签到';
+          el.btnResume.classList.remove('hidden');
+          el.btnEnd.classList.remove('hidden');
+          el.countdownLabel.textContent = '签到已暂停';
+          el.countdownNum.textContent = '暂停';
+          el.countdownBar.style.width = '0%';
+          showQrPlaceholder('签到已暂停', '点击“继续签到”后重新生成动态二维码');
+        } else if (s.status === 'ended') {
+          el.statusPill.classList.add('status-ended');
+          el.statusPill.textContent = '签到已结束';
+          el.countdownLabel.textContent = '本堂课签到已结束';
+          el.countdownNum.textContent = '结束';
+          el.countdownBar.style.width = '0%';
+          showQrPlaceholder('本堂课签到已结束', '可导出考勤表、手动补录或点击“新建课堂”');
+        }
+
+        // 更新最新滚动提示
+        if (records.length > 0) {
+          const latest = records[records.length - 1];
+          const prefix = latest.method === 'manual' ? '教师补录' : '刚刚签到';
+          el.tickerText.textContent = `${prefix}：${latest.studentName}（${latest.studentId}）· ${formatTime(latest.checkedInAt)}`;
+          el.tickerText.style.animation = 'none';
+          el.tickerText.offsetHeight;
+          el.tickerText.style.animation = '';
+        } else {
+          el.tickerText.textContent = '等待学生扫码签到...';
+        }
+
+        renderRecordsTable();
+      }
+
+      function showQrPlaceholder(title, subtitle) {
+        el.qrPlaceholder.classList.remove('hidden');
+        el.qrImage.classList.add('hidden');
+        el.qrCanvasBox.classList.add('hidden');
+        el.qrPlaceholder.innerHTML = `
+          <div class="qr-placeholder-title">${escapeHtml(title)}</div>
+          <div style="font-size: 15px;">${escapeHtml(subtitle)}</div>
+        `;
+        el.qrUrlHint.textContent = '';
+      }
+
+      function renderRecordsTable() {
+        if (!currentSession) return;
+        const query = el.searchRecordInput.value.trim().toLowerCase();
+        const records = [...(currentSession.records || [])].sort((a, b) => b.checkedInAt - a.checkedInAt);
+        const filtered = query
+          ? records.filter(
+              (r) =>
+                r.studentId.toLowerCase().includes(query) ||
+                r.studentName.toLowerCase().includes(query)
+            )
+          : records;
+
+        el.filteredCount.textContent = filtered.length;
+
+        if (filtered.length === 0) {
+          el.recordsTableBody.innerHTML =
+            '<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 36px;">暂无匹配的签到记录</td></tr>';
+          return;
+        }
+
+        el.recordsTableBody.innerHTML = filtered
+          .map((r, idx) => {
+            const isNew = r.studentId === newestStudentId;
+            const badgeClass = r.method === 'manual' ? 'badge-manual' : 'badge-qr';
+            return `
+              <tr class="${isNew ? 'new-row' : ''}">
+                <td>${filtered.length - idx}</td>
+                <td style="font-weight: 700;">${escapeHtml(r.studentId)}</td>
+                <td style="font-weight: 700;">${escapeHtml(r.studentName)}</td>
+                <td>${formatTime(r.checkedInAt)}</td>
+                <td><span class="badge ${badgeClass}">${escapeHtml(r.deviceStatus || '正常')}</span></td>
+                <td>
+                  <button class="btn btn-outline btn-sm" style="padding: 3px 8px; color: #dc2626;"
+                    onclick="window.__deleteRecord('${encodeURIComponent(r.studentId)}')">删除</button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      window.__deleteRecord = async (encodedId) => {
+        if (!currentSession) return;
+        const studentId = decodeURIComponent(encodedId);
+        if (!confirm(`确定要移除学号 ${studentId} 的签到记录吗？`)) return;
+        try {
+          await api(`/api/sessions/${currentSession.id}/records/${encodeURIComponent(studentId)}`, {
+            method: 'DELETE',
+          });
+          await refreshSessionData();
+        } catch (err) {
+          alert(err.message);
+        }
+      };
+
+      // 3. 动态二维码刷新引擎（默认 8 秒）
+      async function fetchAndRenderQr() {
+        if (!currentSession || currentSession.status !== 'active') return;
+        try {
+          const base = el.selectBaseUrl.value || window.location.origin;
+          const qrData = await api(
+            `/api/sessions/${currentSession.id}/qr?base=${encodeURIComponent(base)}`
+          );
+
+          el.qrPlaceholder.classList.add('hidden');
+          el.qrUrlHint.innerHTML = `扫码链接：<a href="${escapeHtml(qrData.qrUrl)}" target="_blank" style="color: var(--primary);">${escapeHtml(qrData.qrUrl)}</a>`;
+
+          if (qrData.qrDataUrl) {
+            el.qrCanvasBox.classList.add('hidden');
+            el.qrImage.src = qrData.qrDataUrl;
+            el.qrImage.classList.remove('hidden');
+          } else {
+            el.qrImage.classList.add('hidden');
+            el.qrCanvasBox.classList.remove('hidden');
+            el.qrCanvasBox.innerHTML = '';
+            const QRCodeLib = await loadFallbackQrLibrary();
+            new QRCodeLib(el.qrCanvasBox, {
+              text: qrData.qrUrl,
+              width: 346,
+              height: 346,
+              colorDark: '#0F172A',
+              colorLight: '#FFFFFF',
+              correctLevel: QRCodeLib.CorrectLevel.M,
+            });
+          }
+
+          const intervalSec = qrData.interval || currentSession.refreshInterval || 8;
+          nextRefreshAt = Date.now() + intervalSec * 1000;
+        } catch (err) {
+          console.error('刷新二维码失败:', err);
+        }
+      }
+
+      function startQrLoop() {
+        stopQrLoop();
+        fetchAndRenderQr();
+
+        const intervalMs = (currentSession.refreshInterval || 8) * 1000;
+        qrRefreshTimer = setInterval(fetchAndRenderQr, intervalMs);
+
+        countdownTimer = setInterval(() => {
+          if (!currentSession || currentSession.status !== 'active') return;
+          const totalSec = currentSession.refreshInterval || 8;
+          const remainMs = Math.max(0, nextRefreshAt - Date.now());
+          const remainSec = Math.ceil(remainMs / 1000);
+          const pct = Math.min(100, Math.max(0, (remainMs / (totalSec * 1000)) * 100));
+
+          el.countdownLabel.textContent = '二维码动态保护中（超时自动失效）';
+          el.countdownNum.textContent = `${remainSec}s 后刷新`;
+          el.countdownBar.style.width = `${pct}%`;
+        }, 200);
+      }
+
+      function stopQrLoop() {
+        if (qrRefreshTimer) clearInterval(qrRefreshTimer);
+        if (countdownTimer) clearInterval(countdownTimer);
+        qrRefreshTimer = null;
+        countdownTimer = null;
+      }
+
+      // 4. SSE 实时同步 + 兜底轮询
+      function connectSse(sid) {
+        if (sseSource) {
+          sseSource.close();
+          sseSource = null;
+        }
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+
+        sseSource = new EventSource(`/api/sessions/${sid}/events`);
+
+        sseSource.addEventListener('checkin', (e) => {
+          const payload = JSON.parse(e.data);
+          if (!currentSession || currentSession.id !== sid) return;
+          const exists = currentSession.records.some((r) => r.studentId === payload.record.studentId);
+          if (!exists) {
+            currentSession.records.push(payload.record);
+            newestStudentId = payload.record.studentId;
+          }
+          renderTeacherState();
+        });
+
+        sseSource.addEventListener('session_update', (e) => {
+          const updated = JSON.parse(e.data);
+          if (!currentSession || currentSession.id !== sid) return;
+          const prevStatus = currentSession.status;
+          const prevInterval = currentSession.refreshInterval;
+          currentSession = updated;
+          renderTeacherState();
+          if (updated.status === 'active' && (prevStatus !== 'active' || prevInterval !== updated.refreshInterval)) {
+            startQrLoop();
+          } else if (updated.status !== 'active') {
+            stopQrLoop();
+          }
+        });
+
+        sseSource.addEventListener('intercept', (e) => {
+          const payload = JSON.parse(e.data);
+          if (!currentSession) return;
+          currentSession.interceptLogs = payload.interceptLogs || [];
+          el.interceptCount.textContent = currentSession.interceptLogs.length;
+        });
+
+        // 每 4 秒轻量兜底同步一次，确保极端网络环境下也不会漏刷
+        pollTimer = setInterval(refreshSessionData, 4000);
+      }
+
+      async function refreshSessionData() {
+        if (!currentSession) return;
+        try {
+          const data = await api(`/api/sessions/${currentSession.id}`);
+          const oldLen = (currentSession.records || []).length;
+          const newLen = (data.session.records || []).length;
+          if (newLen > oldLen) {
+            newestStudentId = data.session.records[newLen - 1].studentId;
+          }
+          currentSession = data.session;
+          renderTeacherState();
+        } catch (_) {}
+      }
+
+      // 5. 按钮事件绑定
+      el.btnStart.onclick = async () => {
+        if (!currentSession) return;
+        const data = await api(`/api/sessions/${currentSession.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: 'active',
+            courseName: el.inputCourseName.value,
+            totalStudents: Number(el.inputTotalStudents.value),
+            refreshInterval: Number(el.inputRefreshInterval.value),
+            strictFingerprint: el.inputStrictFingerprint.checked,
+          }),
+        });
+        currentSession = data.session;
+        renderTeacherState();
+        startQrLoop();
+      };
+
+      el.btnPause.onclick = async () => {
+        const data = await api(`/api/sessions/${currentSession.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'paused' }),
+        });
+        currentSession = data.session;
+        stopQrLoop();
+        renderTeacherState();
+      };
+
+      el.btnResume.onclick = async () => {
+        const data = await api(`/api/sessions/${currentSession.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'active' }),
+        });
+        currentSession = data.session;
+        renderTeacherState();
+        startQrLoop();
+      };
+
+      el.btnEnd.onclick = async () => {
+        if (!confirm('确定结束本堂课签到吗？结束后学生将无法继续扫码提交（仍可手动补录与导出）。')) return;
+        const data = await api(`/api/sessions/${currentSession.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'ended' }),
+        });
+        currentSession = data.session;
+        stopQrLoop();
+        renderTeacherState();
+      };
+
+      document.getElementById('btnSaveConfig').onclick = async () => {
+        if (!currentSession) return;
+        const data = await api(`/api/sessions/${currentSession.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            courseName: el.inputCourseName.value,
+            totalStudents: Number(el.inputTotalStudents.value),
+            refreshInterval: Number(el.inputRefreshInterval.value),
+            strictFingerprint: el.inputStrictFingerprint.checked,
+          }),
+        });
+        currentSession = data.session;
+        renderTeacherState();
+        if (currentSession.status === 'active') startQrLoop();
+      };
+
+      el.selectBaseUrl.onchange = () => {
+        if (currentSession && currentSession.status === 'active') {
+          fetchAndRenderQr();
+        }
+      };
+
+      el.btnNewSession.onclick = async () => {
+        const name = prompt('请输入新课堂名称：', el.inputCourseName.value || '课堂扫码考勤');
+        if (!name) return;
+        const created = await api('/api/sessions', {
+          method: 'POST',
+          body: JSON.stringify({
+            courseName: name,
+            totalStudents: Number(el.inputTotalStudents.value) || 60,
+            refreshInterval: Number(el.inputRefreshInterval.value) || 8,
+            strictFingerprint: el.inputStrictFingerprint.checked,
+            autoStart: false,
+          }),
+        });
+        setSession(created.session);
+      };
+
+      el.searchRecordInput.oninput = renderRecordsTable;
+
+      // 导出 CSV / Excel
+      document.getElementById('btnExportCsv').onclick = () => {
+        if (!currentSession) return;
+        window.location.href = `/api/sessions/${currentSession.id}/export`;
+      };
+
+      // 全屏投影
+      document.getElementById('btnFullscreen').onclick = () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      };
+
+      // 手动补录弹窗
+      document.getElementById('btnOpenManual').onclick = () => {
+        document.getElementById('manualAlert').classList.add('hidden');
+        document.getElementById('manualStudentId').value = '';
+        document.getElementById('manualStudentName').value = '';
+        document.getElementById('manualNote').value = '';
+        document.getElementById('manualModal').classList.remove('hidden');
+      };
+
+      document.getElementById('btnConfirmManual').onclick = async () => {
+        const alertBox = document.getElementById('manualAlert');
+        alertBox.classList.add('hidden');
+        try {
+          await api(`/api/sessions/${currentSession.id}/manual`, {
+            method: 'POST',
+            body: JSON.stringify({
+              studentId: document.getElementById('manualStudentId').value,
+              studentName: document.getElementById('manualStudentName').value,
+              note: document.getElementById('manualNote').value,
+            }),
+          });
+          closeModal('manualModal');
+          await refreshSessionData();
+        } catch (err) {
+          alertBox.textContent = err.message;
+          alertBox.classList.remove('hidden');
+        }
+      };
+
+      // 拦截日志弹窗
+      document.getElementById('btnOpenIntercepts').onclick = () => {
+        const container = document.getElementById('interceptListContainer');
+        const logs = (currentSession && currentSession.interceptLogs) || [];
+        if (logs.length === 0) {
+          container.innerHTML = '<div style="text-align:center;color:#64748b;padding:24px;">暂无防代签拦截记录</div>';
+        } else {
+          container.innerHTML = logs
+            .map(
+              (item) => `
+              <div class="intercept-item">
+                <div style="display:flex;justify-content:space-between;font-weight:700;">
+                  <span style="color:#dc2626;">${escapeHtml(item.reason)}</span>
+                  <span style="color:#64748b;">${formatTime(item.time)}</span>
+                </div>
+                <div style="color:#475569;">
+                  提交学号: <b>${escapeHtml(item.studentId)}</b> · 姓名: <b>${escapeHtml(item.studentName)}</b> · 设备标记: #${escapeHtml(item.deviceTag)}
+                </div>
+              </div>`
+            )
+            .join('');
+        }
+        document.getElementById('interceptModal').classList.remove('hidden');
+      };
+
+      // 课堂切换与备份弹窗
+      document.getElementById('btnOpenSessions').onclick = async () => {
+        const data = await api('/api/sessions');
+        const container = document.getElementById('sessionsListContainer');
+        container.innerHTML = data.sessions
+          .map(
+            (s) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;border:1.5px solid ${
+              currentSession && s.id === currentSession.id ? 'var(--primary)' : 'var(--border)'
+            };border-radius:12px;gap:10px;">
+              <div>
+                <div style="font-weight:800;">${escapeHtml(s.courseName)} <span class="badge badge-qr">${s.id}</span></div>
+                <div style="font-size:12px;color:#64748b;">
+                  状态: ${s.status} · 已签 ${s.checkedCount}/${s.totalStudents} 人 · 创建于 ${new Date(s.createdAt).toLocaleString()}
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-primary btn-sm" onclick="window.__switchSession('${s.id}')">切换</button>
+                <button class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="window.__deleteSession('${s.id}')">删除</button>
+              </div>
+            </div>`
+          )
+          .join('');
+        document.getElementById('sessionsModal').classList.remove('hidden');
+      };
+
+      window.__switchSession = async (sid) => {
+        const data = await api(`/api/sessions/${sid}`);
+        setSession(data.session);
+        closeModal('sessionsModal');
+      };
+
+      window.__deleteSession = async (sid) => {
+        if (!confirm(`确定删除课堂 ${sid} 及其全部考勤记录吗？`)) return;
+        const res = await api(`/api/sessions/${sid}`, { method: 'DELETE' });
+        closeModal('sessionsModal');
+        if (res.activeSessionId) {
+          const d = await api(`/api/sessions/${res.activeSessionId}`);
+          setSession(d.session);
+        } else {
+          await loadInitialSession();
+        }
+      };
+
+      document.getElementById('btnDownloadBackup').onclick = () => {
+        window.location.href = '/api/backup';
+      };
+
+      document.getElementById('inputRestoreBackup').onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const json = JSON.parse(text);
+          await api('/api/restore', { method: 'POST', body: JSON.stringify(json) });
+          alert('备份恢复成功，即将刷新页面！');
+          window.location.reload();
+        } catch (err) {
+          alert('恢复失败：' + err.message);
+        }
+      };
+
+      await loadServerInfo();
+      await loadInitialSession();
+    }
+
+    // ==================== 学生手机端逻辑 ====================
+    async function initStudentApp() {
+      const sid = urlParams.get('s') || urlParams.get('sid') || '';
+      const ts = urlParams.get('t') || urlParams.get('ts') || '';
+      const nonce = urlParams.get('n') || urlParams.get('nonce') || '';
+      const sig = urlParams.get('k') || urlParams.get('sig') || '';
+
+      const elCourse = document.getElementById('stuCourseName');
+      const elMeta = document.getElementById('stuSessionMeta');
+      const elBanner = document.getElementById('stuResultBanner');
+      const elIcon = document.getElementById('stuResultIcon');
+      const elTitle = document.getElementById('stuResultTitle');
+      const elDesc = document.getElementById('stuResultDesc');
+      const elDeviceHint = document.getElementById('stuDeviceHint');
+      const elForm = document.getElementById('stuForm');
+      const elFormAlert = document.getElementById('stuFormAlert');
+      const elId = document.getElementById('stuInputId');
+      const elName = document.getElementById('stuInputName');
+      const elAutoTip = document.getElementById('stuAutoFillTip');
+      const elBtnSubmit = document.getElementById('btnStuSubmit');
+
+      const deviceId = await getPersistentDeviceId();
+      const deviceFingerprint = getDeviceFingerprint();
+      let claimToken = '';
+
+      function showResult(type, title, desc) {
+        elForm.classList.add('hidden');
+        elDeviceHint.classList.add('hidden');
+        elBanner.classList.remove('hidden', 'result-success', 'result-error');
+        if (type === 'success') {
+          elBanner.classList.add('result-success');
+          elIcon.textContent = '✓';
+        } else {
+          elBanner.classList.add('result-error');
+          elIcon.textContent = '!';
+        }
+        elTitle.textContent = title;
+        elDesc.textContent = desc;
+      }
+
+      // 自动回填上次使用的学号和姓名
+      try {
+        const savedId = localStorage.getItem('stu_saved_id') || '';
+        const savedName = localStorage.getItem('stu_saved_name') || '';
+        if (savedId) elId.value = savedId;
+        if (savedName) elName.value = savedName;
+        if (savedId && savedName) {
+          elAutoTip.classList.remove('hidden');
+        }
+      } catch (_) {}
+
+      // 1. 立即向服务端校验二维码是否有效/过期
+      try {
+        const resp = await fetch('/api/qr/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid, ts, nonce, sig, deviceId, deviceFingerprint }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          elCourse.textContent = '无法签到';
+          elMeta.textContent = sid ? `课堂编号 ${sid}` : '无效请求';
+          showResult('error', data.error || '二维码已失效，请重新扫描大屏最新二维码', '请将手机对准教室大屏重新扫码');
+          return;
+        }
+
+        claimToken = data.claimToken;
+        elCourse.textContent = data.courseName || '课堂扫码签到';
+        elMeta.textContent = `课堂编号 ${sid} · 二维码验证通过`;
+        elForm.classList.remove('hidden');
+
+        // 如果本设备本堂课已签过，给出友好提示（若尝试提交其他学号，提交时会被严格拦截提示“请勿代签”）
+        const localReceiptRaw = localStorage.getItem(`stu_receipt_${sid}`);
+        const existing = data.existingDeviceCheckin || (localReceiptRaw ? JSON.parse(localReceiptRaw) : null);
+        if (existing) {
+          elDeviceHint.classList.remove('hidden');
+          elDeviceHint.textContent = `提示：当前设备已于 ${formatTime(existing.checkedInAt)} 为 ${existing.studentName}（${existing.studentId}）完成本堂课签到。`;
+        }
+      } catch (err) {
+        elCourse.textContent = '网络连接失败';
+        elMeta.textContent = '请检查手机是否已连接教室同一网络';
+        showResult('error', '无法连接签到服务器', err.message || '请确认网络后重新扫码');
+        return;
+      }
+
+      // 2. 提交签到表单
+      elForm.onsubmit = async (e) => {
+        e.preventDefault();
+        elFormAlert.classList.add('hidden');
+        const studentId = elId.value.trim();
+        const studentName = elName.value.trim();
+        if (!studentId || !studentName) {
+          elFormAlert.textContent = '请完整填写学号和姓名';
+          elFormAlert.classList.remove('hidden');
+          return;
+        }
+
+        elBtnSubmit.disabled = true;
+        elBtnSubmit.textContent = '正在提交...';
+
+        try {
+          const resp = await fetch('/api/checkin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sid,
+              claimToken,
+              studentId,
+              studentName,
+              deviceId,
+              deviceFingerprint,
+            }),
+          });
+          const data = await resp.json();
+
+          if (!resp.ok) {
+            elFormAlert.textContent = data.error || '签到失败';
+            elFormAlert.classList.remove('hidden');
+            elBtnSubmit.disabled = false;
+            elBtnSubmit.textContent = '提交签到';
+            return;
+          }
+
+          // 记住学号和姓名，下次扫码自动回填
+          try {
+            localStorage.setItem('stu_saved_id', studentId);
+            localStorage.setItem('stu_saved_name', studentName);
+            localStorage.setItem(
+              `stu_receipt_${sid}`,
+              JSON.stringify({
+                studentId,
+                studentName,
+                checkedInAt: data.record.checkedInAt,
+              })
+            );
+          } catch (_) {}
+
+          showResult(
+            'success',
+            '签到成功！',
+            `${studentName}（${studentId}）已于 ${formatTime(data.record.checkedInAt)} 完成签到`
+          );
+        } catch (err) {
+          elFormAlert.textContent = '网络异常，请重试';
+          elFormAlert.classList.remove('hidden');
+          elBtnSubmit.disabled = false;
+          elBtnSubmit.textContent = '提交签到';
+        }
+      };
+    }
+  </script>
+</body>
+</html>
