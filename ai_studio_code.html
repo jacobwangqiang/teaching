@@ -3,367 +3,174 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>课堂扫码签到系统</title>
+  <title>课堂扫码签到（高并发云端版）</title>
   <style>
     :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --border: #cbd5e1;
-      --text: #0f172a;
-      --text-muted: #475569;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --primary-light: #dbeafe;
-      --success: #059669;
-      --success-light: #d1fae5;
-      --warning: #d97706;
-      --warning-light: #fef3c7;
-      --danger: #dc2626;
-      --danger-light: #fee2e2;
-      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
-      --radius: 16px;
+      --bg: #f1f5f9; --card: #ffffff; --alt: #f8fafc; --bd: #cbd5e1;
+      --tx: #0f172a; --muted: #475569; --pri: #1d4ed8; --pri-h: #1e40af;
+      --pri-l: #dbeafe; --ok: #059669; --ok-l: #d1fae5; --warn: #d97706;
+      --warn-l: #fef3c7; --err: #dc2626; --err-l: #fee2e2;
+      --sh: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    button, input, select {
-      font-family: inherit;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 10px 18px;
-      border-radius: 10px;
-      border: 1.5px solid transparent;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      white-space: nowrap;
-    }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-success:hover:not(:disabled) { background: #047857; }
-    .btn-warning { background: var(--warning); color: #fff; }
-    .btn-warning:hover:not(:disabled) { background: #b45309; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
-    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--text); }
-    .btn-outline:hover:not(:disabled) { background: var(--surface-alt); border-color: #94a3b8; }
-    .btn-lg { padding: 14px 28px; font-size: 18px; border-radius: 12px; }
-    .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
-
-    .teacher-shell {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      padding: 16px 22px;
-      gap: 16px;
-      max-width: 1600px;
-      margin: 0 auto;
-    }
-
-    .topbar {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      box-shadow: var(--shadow);
-    }
-
-    .brand-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .brand-badge { background: var(--text); color: #fff; font-weight: 800; font-size: 14px; padding: 6px 12px; border-radius: 8px; }
-    .course-title-display { font-size: 22px; font-weight: 800; }
-
-    .status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
-    .status-idle { background: #e2e8f0; color: #334155; }
-    .status-active { background: var(--success-light); color: #065f46; }
-    .status-paused { background: var(--warning-light); color: #92400e; }
-    .status-ended { background: #e2e8f0; color: #475569; }
-
-    .pulse-dot {
-      width: 10px; height: 10px; border-radius: 50%; background: var(--success);
-      animation: pulse 1.4s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.7); }
-      70% { box-shadow: 0 0 0 8px rgba(5, 150, 105, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
-    }
-
-    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-    .teacher-grid {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 18px;
-      align-items: stretch;
-    }
-    @media (max-width: 1024px) { .teacher-grid { grid-template-columns: 1fr; } }
-
-    .panel {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .qr-stage { align-items: center; justify-content: space-between; text-align: center; gap: 16px; }
-
-    .qr-config-bar {
-      width: 100%;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      justify-content: center;
-      align-items: center;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-    }
-    .qr-config-bar label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-muted); }
-    .qr-config-bar input {
-      padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 8px;
-      font-size: 14px; font-weight: 600; color: var(--text); background: #fff;
-    }
-
-    .qr-frame {
-      width: 380px;
-      max-width: 100%;
-      aspect-ratio: 1 / 1;
-      background: #ffffff;
-      border: 4px solid var(--text);
-      border-radius: 20px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
-    }
-
-    .qr-frame canvas { width: 100% !important; height: 100% !important; display: block; }
-
-    .qr-placeholder { padding: 24px; color: var(--text-muted); display: flex; flex-direction: column; gap: 12px; }
-    .qr-placeholder-title { font-size: 23px; font-weight: 800; color: var(--text); }
-
-    .countdown-wrap { width: 380px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
-    .countdown-text { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; }
-    .countdown-num { color: var(--primary); font-size: 20px; font-variant-numeric: tabular-nums; }
-    .progress-track { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
-    .progress-fill { height: 100%; background: var(--primary); transition: width 0.2s linear; }
-
-    .qr-controls { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-    .qr-url-hint { font-size: 12px; color: var(--text-muted); word-break: break-all; max-width: 480px; }
-
-    .stats-panel { gap: 16px; }
-    .kpi-box {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-      color: #fff; border-radius: 16px; padding: 20px 24px;
-      display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    }
-    .kpi-label { font-size: 15px; opacity: 0.85; font-weight: 600; }
-    .kpi-numbers { font-size: 46px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .kpi-numbers span.total { font-size: 26px; opacity: 0.75; font-weight: 700; }
-    .kpi-rate { text-align: right; }
-    .kpi-percent { font-size: 38px; font-weight: 900; color: #34d399; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .kpi-missing { font-size: 14px; opacity: 0.9; margin-top: 4px; }
-
-    .ticker-card {
-      background: var(--success-light); border: 1.5px solid #6ee7b7; border-radius: 12px;
-      padding: 12px 16px; display: flex; align-items: center; gap: 12px; min-height: 52px;
-    }
-    .ticker-tag { background: var(--success); color: #fff; font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 8px; }
-    .ticker-text { font-size: 16px; font-weight: 700; color: #064e3b; }
-
-    .list-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-    .search-input {
-      flex: 1; min-width: 160px; padding: 9px 14px; border: 1.5px solid var(--border);
-      border-radius: 10px; font-size: 14px; outline: none;
-    }
-    .search-input:focus { border-color: var(--primary); }
-
-    .table-scroll {
-      flex: 1; min-height: 240px; max-height: 420px; overflow-y: auto;
-      border: 1.5px solid var(--border); border-radius: 12px;
-    }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
-    thead th {
-      position: sticky; top: 0; background: var(--surface-alt); padding: 11px 12px;
-      font-weight: 700; color: var(--text-muted); border-bottom: 1.5px solid var(--border);
-    }
-    tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--tx); line-height: 1.5; }
+    button, input, select, textarea { font-family: inherit; }
+    .hidden { display: none !important; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 15px; border-radius: 9px; border: 1.5px solid transparent; font-size: 14px; font-weight: 600; cursor: pointer; transition: .15s; white-space: nowrap; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-pri { background: var(--pri); color: #fff; } .btn-pri:hover:not(:disabled) { background: var(--pri-h); }
+    .btn-ok { background: var(--ok); color: #fff; } .btn-warn { background: var(--warn); color: #fff; }
+    .btn-err { background: var(--err); color: #fff; }
+    .btn-out { background: #fff; border-color: var(--bd); color: var(--tx); } .btn-out:hover:not(:disabled) { background: var(--alt); }
+    .btn-lg { padding: 13px 24px; font-size: 17px; border-radius: 12px; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; }
-    .badge-qr { background: var(--primary-light); color: #1e40af; }
-    .badge-manual { background: var(--warning-light); color: #92400e; }
+    .b-blue { background: var(--pri-l); color: #1e40af; } .b-ok { background: var(--ok-l); color: #065f46; }
+    .b-warn { background: var(--warn-l); color: #92400e; } .b-err { background: var(--err-l); color: #991b1b; }
 
-    .student-shell {
-      min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      padding: 20px 16px; background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
-    }
-    .student-card {
-      width: 100%; max-width: 440px; background: #fff; border: 1.5px solid var(--border);
-      border-radius: 20px; padding: 26px 22px; box-shadow: var(--shadow);
-      display: flex; flex-direction: column; gap: 16px;
-    }
-    .student-header { text-align: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px; }
-    .student-course { font-size: 22px; font-weight: 800; margin-top: 6px; }
-    .student-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
-    .student-input { height: 50px; font-size: 17px !important; }
+    .t-shell { max-width: 1560px; margin: 0 auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; min-height: 100vh; }
+    .topbar { background: var(--card); border: 1.5px solid var(--bd); border-radius: 16px; padding: 12px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: var(--sh); }
+    .t-grid { flex: 1; display: grid; grid-template-columns: 1.05fr 1.05fr; gap: 16px; }
+    @media (max-width: 1024px) { .t-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--card); border: 1.5px solid var(--bd); border-radius: 16px; padding: 20px; box-shadow: var(--sh); display: flex; flex-direction: column; gap: 14px; }
+    .cfg-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; background: var(--alt); border: 1px solid var(--bd); border-radius: 11px; padding: 9px 12px; font-size: 13.5px; }
+    .cfg-bar label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--muted); }
+    .cfg-bar input[type="text"], .cfg-bar input[type="number"] { padding: 5px 8px; border: 1.5px solid var(--bd); border-radius: 7px; font-size: 13.5px; font-weight: 600; background: #fff; }
+    .qr-frame { width: 340px; max-width: 100%; aspect-ratio: 1/1; background: #fff; border: 4px solid var(--tx); border-radius: 18px; padding: 16px; display: flex; align-items: center; justify-content: center; text-align: center; box-shadow: 0 12px 26px rgba(15,23,42,.12); margin: 0 auto; }
+    .qr-frame img, .qr-frame canvas { width: 100% !important; height: 100% !important; object-fit: contain; }
+    .prog-track { width: 340px; max-width: 100%; height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 0 auto; }
+    .prog-fill { height: 100%; background: var(--pri); transition: width .2s linear; }
+    .kpi-box { background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff; border-radius: 14px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; }
+    .kpi-num { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .ticker { background: var(--ok-l); border: 1.5px solid #6ee7b7; border-radius: 11px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; overflow: hidden; }
+    .ticker-t { font-size: 15px; font-weight: 700; color: #064e3b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tab-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .tab-btn { padding: 6px 13px; border-radius: 8px; border: 1.5px solid var(--bd); background: var(--alt); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: var(--pri); color: #fff; border-color: var(--pri); }
+    .tbl-box { flex: 1; min-height: 260px; max-height: 430px; overflow-y: auto; border: 1.5px solid var(--bd); border-radius: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+    thead th { position: sticky; top: 0; background: var(--alt); padding: 10px; font-weight: 700; color: var(--muted); border-bottom: 1.5px solid var(--bd); z-index: 1; }
+    tbody td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
 
-    .form-field { display: flex; flex-direction: column; gap: 6px; }
-    .form-field label { font-size: 14px; font-weight: 700; }
-    .form-field input {
-      padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; outline: none;
-    }
-    .form-field input:focus { border-color: var(--primary); }
+    .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 100; }
+    .modal { background: #fff; width: 100%; max-width: 560px; border-radius: 16px; padding: 22px; box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 13px; max-height: 88vh; overflow-y: auto; }
+    .modal-hd { display: flex; justify-content: space-between; align-items: center; font-size: 18px; font-weight: 800; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 13px; font-weight: 700; }
+    .field input, .field textarea { padding: 10px 12px; border: 1.5px solid var(--bd); border-radius: 9px; font-size: 14.5px; outline: none; }
+    .field textarea:focus, .field input:focus { border-color: var(--pri); }
+    .alert { padding: 11px 13px; border-radius: 9px; font-size: 13.5px; font-weight: 600; }
+    .a-err { background: var(--err-l); color: #991b1b; border: 1px solid #fca5a5; }
+    .a-info { background: var(--pri-l); color: #1e40af; border: 1px solid #93c5fd; }
 
-    .alert-box { padding: 12px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
-    .alert-error { background: var(--danger-light); color: #991b1b; border: 1px solid #fca5a5; }
-    .alert-success { background: var(--success-light); color: #065f46; border: 1px solid #6ee7b7; }
-    .alert-warning { background: var(--warning-light); color: #92400e; border: 1px solid #fcd34d; }
-
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
-      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
-    }
-    .modal-card {
-      background: #fff; width: 100%; max-width: 480px; border-radius: 16px;
-      padding: 22px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-      display: flex; flex-direction: column; gap: 14px;
-    }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; font-size: 18px; font-weight: 800; }
+    .s-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 18px 14px; background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%); }
+    .s-card { width: 100%; max-width: 440px; background: #fff; border: 1.5px solid var(--bd); border-radius: 18px; padding: 24px 18px; box-shadow: var(--sh); display: flex; flex-direction: column; gap: 15px; }
+    .s-inp { width: 100%; height: 48px; padding: 10px 13px; border: 1.5px solid var(--bd); border-radius: 11px; font-size: 16px; outline: none; background: var(--alt); }
+    .s-inp:focus { border-color: var(--pri); background: #fff; }
+    .res-box { text-align: center; padding: 22px 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .res-ok { background: var(--ok-l); color: #065f46; } .res-err { background: var(--err-l); color: #991b1b; }
+    .res-ico { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: #fff; }
+    .res-ok .res-ico { background: var(--ok); } .res-err .res-ico { background: var(--err); }
   </style>
 </head>
 <body>
 
-  <!-- ==================== 教师讲台大屏端 ==================== -->
-  <div id="teacherView" class="teacher-shell hidden">
+  <!-- ==================== 教师大屏端 ==================== -->
+  <div id="teacherView" class="t-shell hidden">
     <header class="topbar">
-      <div class="brand-group">
-        <span class="brand-badge">课堂扫码签到</span>
-        <span id="courseTitleDisplay" class="course-title-display">课堂扫码考勤</span>
-        <span id="sessionIdBadge" class="badge badge-qr">--</span>
-        <span id="statusPill" class="status-pill status-idle">未开始</span>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="background:#0f172a;color:#fff;font-weight:800;font-size:13px;padding:5px 10px;border-radius:8px;">课堂扫码签到</span>
+        <span id="tCourse" style="font-size:21px;font-weight:800;">课堂考勤</span>
+        <span id="tSid" class="badge b-blue">--</span>
+        <span id="tStatus" class="badge b-warn">未开始</span>
+        <span id="tCloudBadge" class="badge b-warn">云端连接中...</span>
       </div>
-      <div class="topbar-actions">
-        <button id="btnOpenManual" class="btn btn-outline">手动补录</button>
-        <button id="btnExportCsv" class="btn btn-success">导出 CSV 考勤表</button>
-        <button id="btnFullscreen" class="btn btn-outline">全屏投影</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btnOpenSessions" class="btn btn-out">历史课堂</button>
+        <button id="btnOpenRoster" class="btn btn-pri">导入名单 (<span id="rosterBadge">0</span>)</button>
+        <button id="btnOpenManual" class="btn btn-out">手动补录</button>
+        <button id="btnOpenIntercept" class="btn btn-out">防代签拦截 (<span id="icCount">0</span>)</button>
+        <button id="btnExport" class="btn btn-ok">导出 CSV / Excel</button>
+        <button id="btnFull" class="btn btn-out">全屏投影</button>
       </div>
     </header>
 
-    <main class="teacher-grid">
-      <section class="panel qr-stage">
-        <div class="qr-config-bar">
-          <label>课程: <input id="inputCourseName" type="text" value="课堂扫码考勤" style="width: 140px;" /></label>
-          <label>应到: <input id="inputTotalStudents" type="number" min="1" max="2000" value="60" style="width: 70px;" /></label>
-          <label>刷新(秒): <input id="inputRefreshInterval" type="number" min="4" max="60" value="8" style="width: 60px;" /></label>
-          <button id="btnApplyConfig" class="btn btn-outline btn-sm">应用设置</button>
+    <main class="t-grid">
+      <section class="panel" style="align-items:center;text-align:center;">
+        <div class="cfg-bar">
+          <label>课程:<input id="inCourse" type="text" value="课堂考勤" style="width:130px;" /></label>
+          <label>应到:<input id="inTotal" type="number" min="1" max="2000" value="90" style="width:62px;" /></label>
+          <label>刷新(秒):<input id="inInterval" type="number" min="5" max="60" value="10" style="width:52px;" /></label>
+          <label><input id="inStrict" type="checkbox" checked /> 严防代签</label>
+          <button id="btnApplyCfg" class="btn btn-pri btn-sm">应用设置</button>
+          <button id="btnOpenReset" class="btn btn-out btn-sm" style="color:var(--err);">重置</button>
         </div>
 
         <div class="qr-frame">
-          <div id="qrPlaceholder" class="qr-placeholder">
-            <div class="qr-placeholder-title">点击下方“开始签到”</div>
-            <div style="font-size: 14px;">纯本地自绘二维码，不依赖外部脚本库，支持动态刷新</div>
+          <div id="qrPlaceholder" style="color:var(--muted);padding:16px;">
+            <div style="font-size:22px;font-weight:800;color:var(--tx);margin-bottom:8px;">点击下方“开始签到”</div>
+            <div style="font-size:14px;">云端直连版 · 支持 90 人同时扫码零拥堵</div>
           </div>
-          <canvas id="qrCanvas" class="hidden" width="360" height="360"></canvas>
+          <div id="qrBox" class="hidden" style="width:100%;height:100%;"></div>
         </div>
 
-        <div class="countdown-wrap">
-          <div class="countdown-text">
-            <span id="countdownLabel">等待开始签到</span>
-            <span id="countdownNum" class="countdown-num">--</span>
+        <div style="width:340px;max-width:100%;">
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:6px;">
+            <span id="cdLabel">等待开始</span>
+            <span id="cdNum" style="color:var(--pri);">--</span>
           </div>
-          <div class="progress-track">
-            <div id="countdownBar" class="progress-fill" style="width: 0%;"></div>
-          </div>
+          <div class="prog-track"><div id="cdBar" class="prog-fill" style="width:0%;"></div></div>
         </div>
 
-        <div class="qr-controls">
-          <button id="btnStart" class="btn btn-primary btn-lg">开始签到</button>
-          <button id="btnPause" class="btn btn-warning btn-lg hidden">暂停签到</button>
-          <button id="btnResume" class="btn btn-success btn-lg hidden">继续签到</button>
-          <button id="btnEnd" class="btn btn-danger btn-lg hidden">结束签到</button>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+          <button id="btnStart" class="btn btn-pri btn-lg">开始签到</button>
+          <button id="btnPause" class="btn btn-warn btn-lg hidden">暂停签到</button>
+          <button id="btnResume" class="btn btn-ok btn-lg hidden">继续签到</button>
+          <button id="btnEnd" class="btn btn-err btn-lg hidden">结束签到</button>
+          <button id="btnNew" class="btn btn-out btn-lg">新建课堂</button>
         </div>
 
-        <div id="qrUrlHint" class="qr-url-hint"></div>
+        <div id="qrTestLink" style="font-size:12px;color:var(--muted);word-break:break-all;max-width:420px;"></div>
       </section>
 
-      <section class="panel stats-panel">
+      <section class="panel">
         <div class="kpi-box">
           <div>
-            <div class="kpi-label">本堂课实时出勤（本机记录）</div>
-            <div class="kpi-numbers">
-              <span id="checkedCount">0</span> <span class="total">/ <span id="totalCountDisplay">60</span> 人</span>
-            </div>
+            <div style="font-size:14px;opacity:.85;font-weight:600;">实时出勤人数</div>
+            <div class="kpi-num"><span id="kChecked">0</span> <span style="font-size:22px;opacity:.75;">/ <span id="kTotal">90</span> 人</span></div>
           </div>
-          <div class="kpi-rate">
-            <div id="attendanceRate" class="kpi-percent">0%</div>
-            <div class="kpi-missing">未签到: <span id="missingCount">60</span> 人</div>
+          <div style="text-align:right;">
+            <div id="kRate" style="font-size:36px;font-weight:900;color:#34d399;">0%</div>
+            <div style="font-size:13px;opacity:.9;">未签到：<span id="kMissing">90</span> 人</div>
           </div>
         </div>
 
-        <div class="ticker-card">
-          <span class="ticker-tag">最新提示</span>
-          <span id="tickerText" class="ticker-text">等待开始或学生扫码签到...</span>
+        <div class="ticker">
+          <span style="background:var(--ok);color:#fff;font-size:12px;font-weight:800;padding:3px 9px;border-radius:6px;flex-shrink:0;">最新签到</span>
+          <div id="tickerText" class="ticker-t">等待学生扫码签到...</div>
         </div>
 
-        <div class="list-toolbar">
-          <input id="searchInput" class="search-input" type="text" placeholder="搜索学号或姓名..." />
-          <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
-            共 <span id="filteredCount">0</span> 条
-          </span>
+        <div class="tab-row">
+          <div style="display:flex;gap:6px;">
+            <button id="tabBtnSigned" class="tab-btn active">已签到 (<span id="recCount">0</span>)</button>
+            <button id="tabBtnAbsent" class="tab-btn">未签到 (<span id="absCount">0</span>)</button>
+          </div>
+          <input id="searchRec" type="text" placeholder="搜索学号或姓名..." style="flex:1;min-width:150px;max-width:240px;padding:7px 11px;border:1.5px solid var(--bd);border-radius:9px;font-size:13.5px;" />
         </div>
 
-        <div class="table-scroll">
+        <!-- Tab 1: 已签到名单 -->
+        <div id="signedTableWrap" class="tbl-box">
           <table>
-            <thead>
-              <tr>
-                <th style="width: 48px;">#</th>
-                <th>学号</th>
-                <th>姓名</th>
-                <th>时间</th>
-                <th>方式/状态</th>
-              </tr>
-            </thead>
-            <tbody id="recordsBody">
-              <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 32px;">暂无签到记录</td></tr>
-            </tbody>
+            <thead><tr><th>#</th><th>学号</th><th>姓名</th><th>签到时间</th><th>设备状态标记</th><th>操作</th></tr></thead>
+            <tbody id="recBody"><tr><td colspan="6" style="text-align:center;color:#64748b;padding:30px;">暂无签到记录</td></tr></tbody>
+          </table>
+        </div>
+
+        <!-- Tab 2: 未签到名单（导入名单后生效） -->
+        <div id="absentTableWrap" class="tbl-box hidden">
+          <table>
+            <thead><tr><th>#</th><th>学号</th><th>姓名</th><th>当前状态</th><th>快捷操作</th></tr></thead>
+            <tbody id="absBody"></tbody>
           </table>
         </div>
       </section>
@@ -371,641 +178,646 @@
   </div>
 
   <!-- ==================== 学生手机端 ==================== -->
-  <div id="studentView" class="student-shell hidden">
-    <div class="student-card">
-      <div class="student-header">
-        <span class="badge badge-qr">课堂扫码签到</span>
-        <div id="stuCourseName" class="student-course">课堂扫码考勤</div>
-        <div id="stuMeta" class="student-sub">正在校验二维码状态...</div>
+  <div id="studentView" class="s-shell hidden">
+    <div class="s-card">
+      <div style="text-align:center;border-bottom:1px solid #e2e8f0;padding-bottom:12px;">
+        <span class="badge b-blue">课堂扫码签到</span>
+        <div id="stuCourse" style="font-size:21px;font-weight:800;margin-top:6px;">正在验证二维码...</div>
+        <div id="stuMeta" style="font-size:12.5px;color:var(--muted);margin-top:3px;">请稍候</div>
       </div>
 
-      <div id="stuBanner" class="alert-box hidden"></div>
+      <div id="stuResBox" class="res-box hidden">
+        <div id="stuResIco" class="res-ico">✓</div>
+        <div id="stuResTitle" style="font-size:19px;font-weight:800;"></div>
+        <div id="stuResDesc" style="font-size:13.5px;"></div>
+        <button id="btnStuRetry" class="btn btn-out hidden" style="margin-top:6px;" onclick="location.reload()">刷新重试</button>
+      </div>
 
-      <form id="stuForm" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
-        <div class="form-field">
-          <label for="stuId">学号</label>
-          <input id="stuId" class="student-input" type="text" autocomplete="off" placeholder="请输入学号" required />
-        </div>
-        <div class="form-field">
-          <label for="stuName">姓名</label>
-          <input id="stuName" class="student-input" type="text" autocomplete="off" placeholder="请输入姓名" required />
-        </div>
-        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">提交签到</button>
+      <div id="stuHint" class="alert a-info hidden"></div>
+
+      <form id="stuForm" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div id="stuErr" class="alert a-err hidden"></div>
+        <div class="field"><label>学号</label><input id="stuId" class="s-inp" type="text" autocomplete="off" placeholder="请输入您的学号" required /></div>
+        <div class="field"><label>姓名</label><input id="stuName" class="s-inp" type="text" autocomplete="off" placeholder="请输入您的真实姓名" required /></div>
+        <div id="stuAutoTip" class="hidden" style="font-size:12px;color:var(--ok);font-weight:600;">✓ 已自动填充上次使用的学号和姓名</div>
+        <button id="btnStuSub" type="submit" class="btn btn-pri btn-lg" style="width:100%;height:50px;">提交签到</button>
       </form>
     </div>
   </div>
 
-  <!-- ==================== 手动补录弹窗 ==================== -->
-  <div id="manualModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <span>手动补录</span>
-        <button class="btn btn-outline btn-sm" onclick="document.getElementById('manualModal').classList.add('hidden')">关闭</button>
+  <!-- ==================== 弹窗：重置选项 ==================== -->
+  <div id="resetModal" class="modal-bg hidden">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-hd"><span>重置选项</span><button class="btn btn-out btn-sm" onclick="closeModal('resetModal')">关闭</button></div>
+      <div style="font-size:13.5px;color:var(--muted);">请选择您要执行的重置操作：</div>
+      <button id="btnResetSettings" class="btn btn-out btn-lg" style="justify-content:flex-start;text-align:left;">
+        ↺ 恢复默认设置（90人 / 10秒刷新 / 严防代签）
+      </button>
+      <button id="btnResetRecords" class="btn btn-err btn-lg" style="justify-content:flex-start;text-align:left;">
+        🗑 清空本堂全部签到记录（重新开始签到）
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：导入班级名单 ==================== -->
+  <div id="rosterModal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-hd"><span>导入学生名单</span><button class="btn btn-out btn-sm" onclick="closeModal('rosterModal')">关闭</button></div>
+      <div class="alert a-info" style="font-size:12.5px;">
+        支持两种方式：<b>① 从 Excel 直接复制“学号、姓名”两列粘贴到下方</b>；<b>② 选择 .csv / .txt 文件</b>（自动兼容 Windows Excel 中文编码）。导入后会自动更新“应到人数”，并生成未签到名单。
       </div>
-      <div class="form-field">
-        <label>学号</label>
-        <input id="manualId" type="text" placeholder="输入学号" />
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <label class="btn btn-out btn-sm" style="cursor:pointer;">
+          选择 CSV / TXT 文件
+          <input id="inRosterFile" type="file" accept=".csv,.txt" class="hidden" />
+        </label>
+        <button id="btnClearRoster" class="btn btn-out btn-sm" style="color:var(--err);">清空已导入名单</button>
+        <span id="rosterPreviewStat" style="font-size:13px;font-weight:700;color:var(--pri);"></span>
       </div>
-      <div class="form-field">
-        <label>姓名</label>
-        <input id="manualName" type="text" placeholder="输入姓名" />
+      <div class="field">
+        <label>名单内容（每行一人：学号,姓名 或 学号 姓名）</label>
+        <textarea id="inRosterText" rows="9" placeholder="202401001,张三&#10;202401002,李四&#10;202401003 王五"></textarea>
       </div>
-      <button id="btnSaveManual" class="btn btn-primary">确认补录</button>
+      <button id="btnSaveRoster" class="btn btn-pri btn-lg">确认导入并应用人数</button>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：手动补录 ==================== -->
+  <div id="manualModal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-hd"><span>手动补录漏签学生</span><button class="btn btn-out btn-sm" onclick="closeModal('manualModal')">关闭</button></div>
+      <div id="mErr" class="alert a-err hidden"></div>
+      <div class="field"><label>学号</label><input id="mId" type="text" placeholder="例如：202401001" /></div>
+      <div class="field"><label>姓名</label><input id="mName" type="text" placeholder="例如：张三" /></div>
+      <div class="field"><label>备注（可选）</label><input id="mNote" type="text" placeholder="例如：手机没电" /></div>
+      <button id="btnConfirmManual" class="btn btn-pri btn-lg">确认补录</button>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：历史课堂 ==================== -->
+  <div id="sessionsModal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-hd"><span>历史课堂切换</span><button class="btn btn-out btn-sm" onclick="closeModal('sessionsModal')">关闭</button></div>
+      <div id="sessList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：拦截日志 ==================== -->
+  <div id="interceptModal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-hd"><span>防代签拦截日志</span><button class="btn btn-out btn-sm" onclick="closeModal('interceptModal')">关闭</button></div>
+      <div id="icList" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 
   <script>
-    // ==================== 纯本地 QR Code 生成器（Byte Mode, Version 1-10, ECC L） ====================
-    const LocalQR = (() => {
-      const EXP = new Uint8Array(256);
-      const LOG = new Uint8Array(256);
-      let x = 1;
-      for (let i = 0; i < 255; i++) {
-        EXP[i] = x;
-        LOG[x] = i;
-        x <<= 1;
-        if (x & 0x100) x ^= 0x11d;
+    const SUPABASE_URL = 'https://dlxtngzigxitofohucgn.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_Ys9AOi8FJ12Pys5Im718eQ_2lc0FK7j';
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const fmtTime = (ts) => { if (!ts) return '--'; const d = new Date(ts); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; };
+    const fmtFull = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${fmtTime(ts)}`; };
+    const randHex = (n = 6) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16).toUpperCase()).join('');
+    const closeModal = (id) => $(id).classList.add('hidden');
+
+    function getSbUrl() {
+      return SUPABASE_URL.replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+    }
+
+    async function sbApi(path, opt = {}) {
+      const base = getSbUrl();
+      const headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) };
+      if (!SUPABASE_KEY.startsWith('sb_')) headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+      const resp = await fetch(`${base}/rest/v1/${path}`, { ...opt, headers });
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => '');
+        throw new Error(`云端请求失败(${resp.status}): ${txt.slice(0, 120)}`);
       }
-      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+      if (resp.status === 204) return null;
+      const t = await resp.text();
+      return t ? JSON.parse(t) : null;
+    }
 
-      function gfMul(a, b) {
-        if (!a || !b) return 0;
-        return EXP[(LOG[a] + LOG[b]) % 255];
+    function hash128(str) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
       }
-
-      function rsDiv(data, ecLen) {
-        const gen = [1];
-        for (let i = 0; i < ecLen; i++) {
-          const next = new Array(gen.length + 1).fill(0);
-          const factor = EXP[i];
-          for (let j = 0; j < gen.length; j++) {
-            next[j] ^= gen[j];
-            next[j + 1] ^= gfMul(gen[j], factor);
-          }
-          gen.length = 0;
-          gen.push(...next);
-        }
-        const msg = data.concat(new Array(ecLen).fill(0));
-        for (let i = 0; i < data.length; i++) {
-          const coef = msg[i];
-          if (coef) {
-            for (let j = 0; j < gen.length; j++) {
-              msg[i + j] ^= gfMul(gen[j], coef);
-            }
-          }
-        }
-        return msg.slice(data.length);
-      }
-
-      // Version 1..10 (ECC Level L) 数据容量与 EC 字节数
-      const SPECS = [
-        null,
-        { cap: 17, ec: 7, blocks: 1 },
-        { cap: 32, ec: 10, blocks: 1 },
-        { cap: 53, ec: 15, blocks: 1 },
-        { cap: 78, ec: 20, blocks: 1 },
-        { cap: 106, ec: 26, blocks: 1 },
-        { cap: 134, ec: 18, blocks: 2 },
-        { cap: 154, ec: 20, blocks: 2 },
-        { cap: 192, ec: 24, blocks: 2 },
-        { cap: 230, ec: 30, blocks: 2 },
-        { cap: 271, ec: 18, blocks: 4 },
-      ];
-
-      const ALIGN = [
-        null, [], [6, 18], [6, 22], [6, 26], [6, 30],
-        [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
-      ];
-
-      function buildMatrix(text) {
-        const bytes = new TextEncoder().encode(text);
-        let ver = 1;
-        while (ver <= 10 && bytes.length > SPECS[ver].cap) ver++;
-        if (ver > 10) throw new Error('二维码内容过长');
-
-        const spec = SPECS[ver];
-        const size = ver * 4 + 17;
-        const bits = [];
-        const pushBits = (val, len) => {
-          for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
-        };
-
-        pushBits(0b0100, 4);
-        pushBits(bytes.length, ver < 10 ? 8 : 16);
-        for (const b of bytes) pushBits(b, 8);
-
-        const maxBits = spec.cap * 8;
-        pushBits(0, Math.min(4, maxBits - bits.length));
-        while (bits.length % 8 !== 0) bits.push(0);
-        const padBytes = [0xec, 0x11];
-        let pIdx = 0;
-        while (bits.length < maxBits) {
-          pushBits(padBytes[pIdx++ % 2], 8);
-        }
-
-        const codewords = [];
-        for (let i = 0; i < bits.length; i += 8) {
-          let v = 0;
-          for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
-          codewords.push(v);
-        }
-
-        const bCount = spec.blocks;
-        const shortLen = Math.floor(spec.cap / bCount);
-        const longCount = spec.cap % bCount;
-        const dataBlocks = [];
-        const ecBlocks = [];
-        let offset = 0;
-        for (let b = 0; b < bCount; b++) {
-          const len = shortLen + (b >= bCount - longCount ? 1 : 0);
-          const part = codewords.slice(offset, offset + len);
-          offset += len;
-          dataBlocks.push(part);
-          ecBlocks.push(rsDiv(part, spec.ec));
-        }
-
-        const interleaved = [];
-        const maxDataLen = shortLen + (longCount ? 1 : 0);
-        for (let i = 0; i < maxDataLen; i++) {
-          for (const blk of dataBlocks) if (i < blk.length) interleaved.push(blk[i]);
-        }
-        for (let i = 0; i < spec.ec; i++) {
-          for (const ec of ecBlocks) interleaved.push(ec[i]);
-        }
-
-        const grid = Array.from({ length: size }, () => new Int8Array(size));
-        const fixed = Array.from({ length: size }, () => new Uint8Array(size));
-
-        const setModule = (r, c, dark, isFixed = true) => {
-          if (r >= 0 && r < size && c >= 0 && c < size) {
-            grid[r][c] = dark ? 1 : 0;
-            if (isFixed) fixed[r][c] = 1;
-          }
-        };
-
-        const placeFinder = (tr, tc) => {
-          for (let r = -1; r <= 7; r++) {
-            for (let c = -1; c <= 7; c++) {
-              const rr = tr + r, cc = tc + c;
-              if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-              const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
-              const border = r === 0 || r === 6 || c === 0 || c === 6;
-              const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-              setModule(rr, cc, inBox && (border || center), true);
-            }
-          }
-        };
-
-        placeFinder(0, 0);
-        placeFinder(0, size - 7);
-        placeFinder(size - 7, 0);
-
-        const centers = ALIGN[ver] || [];
-        for (const r of centers) {
-          for (const c of centers) {
-            if ((r < 9 && c < 9) || (r < 9 && c > size - 10) || (r > size - 10 && c < 9)) continue;
-            for (let dr = -2; dr <= 2; dr++) {
-              for (let dc = -2; dc <= 2; dc++) {
-                const dark = Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0);
-                setModule(r + dr, c + dc, dark, true);
-              }
-            }
-          }
-        }
-
-        for (let i = 8; i < size - 8; i++) {
-          if (!fixed[6][i]) setModule(6, i, i % 2 === 0, true);
-          if (!fixed[i][6]) setModule(i, 6, i % 2 === 0, true);
-        }
-        setModule(size - 8, 8, true, true);
-
-        // 预留格式信息区域（Mask 0 -> ECC L (01) + Mask 0 (000) => 0b01000）
-        for (let i = 0; i < 9; i++) {
-          if (i !== 6) {
-            fixed[8][i] = 1;
-            fixed[i][8] = 1;
-          }
-        }
-        for (let i = 0; i < 8; i++) {
-          fixed[8][size - 1 - i] = 1;
-          fixed[size - 1 - i][8] = 1;
-        }
-
-        let bitCursor = 0;
-        let up = true;
-        for (let col = size - 1; col > 0; col -= 2) {
-          if (col === 6) col = 5;
-          for (let step = 0; step < size; step++) {
-            const row = up ? size - 1 - step : step;
-            for (let dc = 0; dc < 2; dc++) {
-              const c = col - dc;
-              if (!fixed[row][c]) {
-                let bit = 0;
-                if (bitCursor < interleaved.length * 8) {
-                  bit = (interleaved[bitCursor >> 3] >> (7 - (bitCursor & 7))) & 1;
-                  bitCursor++;
-                }
-                const mask = (row + c) % 2 === 0 ? 1 : 0;
-                grid[row][c] = bit ^ mask;
-              }
-            }
-          }
-          up = !up;
-        }
-
-        // 写入 Mask 0 格式位 (0x77c2)
-        const fmt = 0x77c2;
-        const fmtBit = (idx) => ((fmt >> (14 - idx)) & 1) === 1;
-        const hCoords = [
-          [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
-          [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
-        ];
-        hCoords.forEach(([r, c], i) => { grid[r][c] = fmtBit(i) ? 1 : 0; });
-
-        for (let i = 0; i < 7; i++) grid[size - 1 - i][8] = fmtBit(i) ? 1 : 0;
-        for (let i = 7; i < 15; i++) grid[8][size - 15 + i] = fmtBit(i) ? 1 : 0;
-
-        return { grid, size };
-      }
-
-      function renderToCanvas(canvas, text) {
-        const { grid, size } = buildMatrix(text);
-        const quiet = 4;
-        const totalModules = size + quiet * 2;
-        const pxSize = canvas.width || 360;
-        const scale = pxSize / totalModules;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, pxSize, pxSize);
-        ctx.fillStyle = '#0f172a';
-        for (let r = 0; r < size; r++) {
-          for (let c = 0; c < size; c++) {
-            if (grid[r][c]) {
-              const x0 = Math.floor((c + quiet) * scale);
-              const y0 = Math.floor((r + quiet) * scale);
-              const x1 = Math.ceil((c + quiet + 1) * scale);
-              const y1 = Math.ceil((r + quiet + 1) * scale);
-              ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-            }
-          }
-        }
-      }
-
-      return { renderToCanvas };
-    })();
-
-    // ==================== 状态与路由 ====================
-    const STORE_KEY = 'classroom_qr_checkin_v1';
-    const urlParams = new URLSearchParams(window.location.search);
-    const isStudentMode = Boolean(urlParams.get('s') || urlParams.get('sid') || urlParams.get('role') === 'student');
-
-    function loadState() {
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+    }
+    function getDeviceId() {
+      const k = 'ax_att_dev_id';
+      const m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)'));
+      let id = localStorage.getItem(k) || (m ? decodeURIComponent(m[1]) : '');
+      if (!id) id = 'DV' + Date.now().toString(36).toUpperCase() + randHex(6);
+      try { localStorage.setItem(k, id); } catch (_) {}
+      document.cookie = `${k}=${encodeURIComponent(id)}; path=/; max-age=31536000; SameSite=Lax`;
+      return id;
+    }
+    function getDeviceFP() {
+      const parts = [navigator.userAgent, navigator.platform, navigator.language, `${screen.width}x${screen.height}x${devicePixelRatio || 1}`, navigator.hardwareConcurrency, Intl.DateTimeFormat().resolvedOptions().timeZone];
       try {
-        const raw = localStorage.getItem(STORE_KEY);
-        if (raw) return JSON.parse(raw);
+        const c = document.createElement('canvas'); c.width = 200; c.height = 40;
+        const x = c.getContext('2d'); x.font = '14px Arial'; x.fillStyle = '#1d4ed8'; x.fillText('AttCloud#26', 8, 18);
+        parts.push(c.toDataURL().slice(-48));
       } catch (_) {}
-      return {
-        courseName: '课堂扫码考勤',
-        totalStudents: 60,
-        refreshInterval: 8,
-        status: 'idle', // idle | active | paused | ended
-        sessionId: 'S' + Date.now().toString(36).toUpperCase().slice(-5),
-        token: '',
-        tokenIssuedAt: 0,
-        records: []
-      };
+      return 'FP' + hash128(parts.join('|')).toUpperCase();
     }
 
-    function saveState(st) {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (_) {}
+    function ensureQrLib() {
+      if (window.QRCode) return Promise.resolve();
+      const urls = [
+        'https://cdn.bootcdn.net/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+        'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+        'https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js',
+      ];
+      return new Promise((res, rej) => {
+        let i = 0;
+        const go = () => {
+          if (i >= urls.length) return rej(new Error('二维码库加载失败'));
+          const s = document.createElement('script'); s.src = urls[i++];
+          s.onload = () => (window.QRCode ? res() : go()); s.onerror = go; document.head.appendChild(s);
+        };
+        go();
+      });
     }
 
-    function fmtTime(ts) {
-      const d = new Date(ts);
-      const p = (n) => String(n).padStart(2, '0');
-      return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    // 解析粘贴或 CSV 的学生名单（自动过滤表头与去重）
+    function parseRosterText(raw) {
+      const lines = String(raw || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const map = new Map();
+      for (const line of lines) {
+        const clean = line.replace(/["']/g, '').trim();
+        const parts = clean.split(/[\t,，;；\s]+/).map((s) => s.trim()).filter(Boolean);
+        if (parts.length < 2) continue;
+        const [id, name] = parts;
+        if (/^(学号|编号|id|student_id)$/i.test(id) && /^(姓名|名字|name)$/i.test(name)) continue;
+        if (!map.has(id)) map.set(id, { studentId: id, studentName: name });
+      }
+      return Array.from(map.values());
     }
 
-    function escapeHtml(s) {
-      return String(s ?? '').replace(/[&<>"']/g, (m) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-
-    if (isStudentMode) {
-      document.getElementById('studentView').classList.remove('hidden');
+    const params = new URLSearchParams(location.search);
+    if (params.get('s') || params.get('role') === 'student') {
+      $('studentView').classList.remove('hidden');
       initStudent();
     } else {
-      document.getElementById('teacherView').classList.remove('hidden');
+      $('teacherView').classList.remove('hidden');
       initTeacher();
     }
 
-    // ==================== 教师端 ====================
-    function initTeacher() {
-      let state = loadState();
-      let refreshTimer = null;
-      let tickTimer = null;
+    // ==================== 教师大屏端 ====================
+    async function initTeacher() {
+      let curSess = null, records = [], intercepts = [], roster = [];
+      let qrTimer = null, cdTimer = null, pollTimer = null, nextQrAt = 0;
+      let activeTab = 'signed';
 
-      const el = {
-        courseTitleDisplay: document.getElementById('courseTitleDisplay'),
-        sessionIdBadge: document.getElementById('sessionIdBadge'),
-        statusPill: document.getElementById('statusPill'),
-        inputCourseName: document.getElementById('inputCourseName'),
-        inputTotalStudents: document.getElementById('inputTotalStudents'),
-        inputRefreshInterval: document.getElementById('inputRefreshInterval'),
-        btnApplyConfig: document.getElementById('btnApplyConfig'),
-        qrPlaceholder: document.getElementById('qrPlaceholder'),
-        qrCanvas: document.getElementById('qrCanvas'),
-        countdownLabel: document.getElementById('countdownLabel'),
-        countdownNum: document.getElementById('countdownNum'),
-        countdownBar: document.getElementById('countdownBar'),
-        qrUrlHint: document.getElementById('qrUrlHint'),
-        btnStart: document.getElementById('btnStart'),
-        btnPause: document.getElementById('btnPause'),
-        btnResume: document.getElementById('btnResume'),
-        btnEnd: document.getElementById('btnEnd'),
-        checkedCount: document.getElementById('checkedCount'),
-        totalCountDisplay: document.getElementById('totalCountDisplay'),
-        attendanceRate: document.getElementById('attendanceRate'),
-        missingCount: document.getElementById('missingCount'),
-        tickerText: document.getElementById('tickerText'),
-        searchInput: document.getElementById('searchInput'),
-        filteredCount: document.getElementById('filteredCount'),
-        recordsBody: document.getElementById('recordsBody'),
-        btnOpenManual: document.getElementById('btnOpenManual'),
-        btnSaveManual: document.getElementById('btnSaveManual'),
-        btnExportCsv: document.getElementById('btnExportCsv'),
-        btnFullscreen: document.getElementById('btnFullscreen')
+      function loadRosterForSession(sess) {
+        if (Array.isArray(sess.roster) && sess.roster.length) return sess.roster;
+        try {
+          const local = JSON.parse(localStorage.getItem(`ax_att_roster_${sess.id}`) || '[]');
+          if (Array.isArray(local) && local.length) return local;
+          const globalLast = JSON.parse(localStorage.getItem('ax_att_roster_last') || '[]');
+          return Array.isArray(globalLast) ? globalLast : [];
+        } catch (_) { return []; }
+      }
+
+      async function saveRosterForSession(list) {
+        roster = list;
+        try {
+          localStorage.setItem(`ax_att_roster_${curSess.id}`, JSON.stringify(list));
+          if (list.length) localStorage.setItem('ax_att_roster_last', JSON.stringify(list));
+        } catch (_) {}
+        const newTotal = list.length > 0 ? list.length : curSess.total_students;
+        try {
+          await sbApi(`att_sessions?id=eq.${encodeURIComponent(curSess.id)}`, {
+            method: 'PATCH', body: JSON.stringify({ roster: list, total_students: newTotal }),
+          });
+          curSess.roster = list; curSess.total_students = newTotal;
+        } catch (_) {
+          // 若未运行加字段 SQL，则降级仅更新 total_students，名单仍保存在本地浏览器
+          await updateSess({ total_students: newTotal });
+        }
+      }
+
+      async function createSess(course = '课堂考勤', total = 90) {
+        let defaultRoster = [];
+        try { defaultRoster = JSON.parse(localStorage.getItem('ax_att_roster_last') || '[]'); } catch (_) {}
+        const finalTotal = defaultRoster.length > 0 ? defaultRoster.length : total;
+        const sess = {
+          id: 'C' + randHex(5), secret: randHex(12), course_name: course,
+          total_students: finalTotal, refresh_interval: 10, grace_seconds: 6,
+          strict_fp: true, status: 'idle', created_at: Date.now(),
+        };
+        await sbApi('att_sessions', { method: 'POST', body: JSON.stringify(sess) });
+        localStorage.setItem('ax_att_active_sid', sess.id);
+        if (defaultRoster.length) {
+          localStorage.setItem(`ax_att_roster_${sess.id}`, JSON.stringify(defaultRoster));
+        }
+        return sess;
+      }
+
+      async function loadInitial() {
+        try {
+          const activeId = localStorage.getItem('ax_att_active_sid');
+          const rows = await sbApi('att_sessions?order=created_at.desc&limit=10');
+          $('tCloudBadge').className = 'badge b-ok'; $('tCloudBadge').textContent = '云端已连接 (90人高并发就绪)';
+          curSess = (activeId && rows.find((r) => r.id === activeId)) || rows[0];
+          if (!curSess) curSess = await createSess();
+          roster = loadRosterForSession(curSess);
+          await syncRecords();
+          renderState();
+          if (curSess.status === 'active') startQrLoop();
+          pollTimer = setInterval(syncRecords, 2000);
+        } catch (err) {
+          $('tCloudBadge').className = 'badge b-err'; $('tCloudBadge').textContent = '连接失败';
+          alert('连接 Supabase 失败：' + err.message);
+        }
+      }
+
+      async function syncRecords() {
+        if (!curSess) return;
+        try {
+          const [recs, ics] = await Promise.all([
+            sbApi(`att_records?session_id=eq.${encodeURIComponent(curSess.id)}&order=checked_in_at.asc`),
+            sbApi(`att_intercepts?session_id=eq.${encodeURIComponent(curSess.id)}&order=created_at.desc&limit=50`),
+          ]);
+          records = recs || []; intercepts = ics || [];
+          renderStats();
+        } catch (_) {}
+      }
+
+      function renderState() {
+        $('tCourse').textContent = curSess.course_name;
+        $('tSid').textContent = curSess.id;
+        $('inCourse').value = curSess.course_name;
+        $('inTotal').value = curSess.total_students;
+        $('inInterval').value = curSess.refresh_interval;
+        $('inStrict').checked = curSess.strict_fp;
+        $('rosterBadge').textContent = roster.length;
+
+        $('btnStart').classList.add('hidden'); $('btnPause').classList.add('hidden');
+        $('btnResume').classList.add('hidden'); $('btnEnd').classList.add('hidden');
+        const st = $('tStatus');
+        if (curSess.status === 'idle') {
+          st.className = 'badge b-warn'; st.textContent = '未开始'; $('btnStart').classList.remove('hidden');
+          showPlaceholder('点击下方“开始签到”', '云端直连版 · 支持 90 人同时扫码零拥堵');
+        } else if (curSess.status === 'active') {
+          st.className = 'badge b-ok'; st.textContent = '正在签到中';
+          $('btnPause').classList.remove('hidden'); $('btnEnd').classList.remove('hidden');
+        } else if (curSess.status === 'paused') {
+          st.className = 'badge b-warn'; st.textContent = '已暂停';
+          $('btnResume').classList.remove('hidden'); $('btnEnd').classList.remove('hidden');
+          showPlaceholder('签到已暂停', '点击“继续签到”恢复动态二维码');
+        } else {
+          st.className = 'badge b-blue'; st.textContent = '已结束';
+          showPlaceholder('签到已结束', '可导出 Excel 考勤表或新建课堂');
+        }
+        renderStats();
+      }
+
+      function showPlaceholder(t, sub) {
+        $('qrPlaceholder').classList.remove('hidden'); $('qrBox').classList.add('hidden'); $('qrTestLink').textContent = '';
+        $('qrPlaceholder').innerHTML = `<div style="font-size:21px;font-weight:800;color:var(--tx);margin-bottom:6px;">${esc(t)}</div><div style="font-size:14px;">${esc(sub)}</div>`;
+        $('cdLabel').textContent = t; $('cdNum').textContent = '--'; $('cdBar').style.width = '0%';
+      }
+
+      function renderStats() {
+        const total = curSess.total_students || 1, cnt = records.length;
+        const signedSet = new Set(records.map((r) => r.student_id));
+        const absentList = roster.filter((s) => !signedSet.has(s.studentId));
+
+        $('kChecked').textContent = cnt; $('kTotal').textContent = total;
+        $('kRate').textContent = `${Math.min(100, Math.round((cnt / total) * 1000) / 10)}%`;
+        $('kMissing').textContent = roster.length ? absentList.length : Math.max(0, total - cnt);
+        $('icCount').textContent = intercepts.length;
+        $('rosterBadge').textContent = roster.length;
+        $('absCount').textContent = roster.length ? absentList.length : '--';
+
+        if (cnt) {
+          const last = records[cnt - 1];
+          $('tickerText').textContent = `${last.method === 'manual' ? '补录' : '刚刚签到'}：${last.student_name}（${last.student_id}）· ${fmtTime(last.checked_in_at)}`;
+        } else {
+          $('tickerText').textContent = '等待学生扫码签到...';
+        }
+
+        const kw = $('searchRec').value.trim().toLowerCase();
+        const filtered = [...records].reverse().filter((r) => !kw || r.student_id.toLowerCase().includes(kw) || r.student_name.toLowerCase().includes(kw));
+        $('recCount').textContent = filtered.length;
+        $('recBody').innerHTML = filtered.length ? filtered.map((r, i) => `
+          <tr>
+            <td>${filtered.length - i}</td>
+            <td style="font-weight:700;">${esc(r.student_id)}</td>
+            <td style="font-weight:700;">${esc(r.student_name)}</td>
+            <td>${fmtTime(r.checked_in_at)}</td>
+            <td><span class="badge ${r.method === 'manual' ? 'b-warn' : 'b-blue'}">${esc(r.device_status)}</span></td>
+            <td><button class="btn btn-out btn-sm" style="color:var(--err);" onclick="window.__delRec('${encodeURIComponent(r.student_id)}')">删</button></td>
+          </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:30px;">暂无签到记录</td></tr>';
+
+        if (!roster.length) {
+          $('absBody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:34px;">尚未导入班级名单。<br><button class="btn btn-pri btn-sm" style="margin-top:8px;" onclick="document.getElementById(\'btnOpenRoster\').click()">立即导入名单</button></td></tr>';
+        } else {
+          const absFiltered = absentList.filter((s) => !kw || s.studentId.toLowerCase().includes(kw) || s.studentName.toLowerCase().includes(kw));
+          $('absBody').innerHTML = absFiltered.length ? absFiltered.map((s, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td style="font-weight:700;">${esc(s.studentId)}</td>
+              <td style="font-weight:700;">${esc(s.studentName)}</td>
+              <td><span class="badge b-err">未签到</span></td>
+              <td><button class="btn btn-out btn-sm" style="color:var(--pri);" onclick="window.__quickManual('${encodeURIComponent(s.studentId)}','${encodeURIComponent(s.studentName)}')">一键补录</button></td>
+            </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--ok);font-weight:700;padding:30px;">🎉 名单内学生已全部签到！</td></tr>';
+        }
+      }
+
+      window.__delRec = async (enc) => {
+        const sid = decodeURIComponent(enc);
+        if (!confirm(`确定移除学号 ${sid} 吗？`)) return;
+        await sbApi(`att_records?session_id=eq.${encodeURIComponent(curSess.id)}&student_id=eq.${encodeURIComponent(sid)}`, { method: 'DELETE' });
+        await syncRecords();
       };
 
-      function getBaseUrl() {
-        return `${window.location.origin}${window.location.pathname}`;
+      window.__quickManual = async (encId, encName) => {
+        const sid = decodeURIComponent(encId), sname = decodeURIComponent(encName);
+        try {
+          await sbApi('att_records', {
+            method: 'POST',
+            body: JSON.stringify({
+              session_id: curSess.id, student_id: sid, student_name: sname,
+              method: 'manual', device_status: '教师名单补录', checked_in_at: Date.now(),
+            }),
+          });
+          await syncRecords();
+        } catch (err) { alert('补录失败：' + err.message); }
+      };
+
+      async function fetchQr() {
+        if (!curSess || curSess.status !== 'active') return;
+        const res = await sbApi('rpc/issue_qr', { method: 'POST', body: JSON.stringify({ p_sid: curSess.id }) });
+        if (!res || !res.ok) return;
+        const base = location.href.split('#')[0].split('?')[0];
+        const url = `${base}?s=${encodeURIComponent(curSess.id)}&t=${res.ts}&n=${res.nonce}&k=${res.sig}`;
+        $('qrPlaceholder').classList.add('hidden'); $('qrBox').classList.remove('hidden'); $('qrBox').innerHTML = '';
+        await ensureQrLib();
+        new window.QRCode($('qrBox'), { text: url, width: 300, height: 300, colorDark: '#0F172A', colorLight: '#FFFFFF', correctLevel: window.QRCode.CorrectLevel.M });
+        $('qrTestLink').innerHTML = `<a href="${esc(url)}" target="_blank" style="color:var(--pri);">手机端测试链接</a>`;
+        nextQrAt = Date.now() + (res.interval || 10) * 1000;
       }
 
-      function buildStudentUrl(token) {
-        const u = new URL(getBaseUrl());
-        u.searchParams.set('s', '1');
-        u.searchParams.set('sid', state.sessionId);
-        u.searchParams.set('t', token);
-        u.searchParams.set('c', state.courseName);
-        u.searchParams.set('exp', String(state.tokenIssuedAt + state.refreshInterval * 1000 * 2));
-        return u.toString();
+      function startQrLoop() {
+        stopQrLoop(); fetchQr();
+        const ms = (curSess.refresh_interval || 10) * 1000;
+        qrTimer = setInterval(fetchQr, ms);
+        cdTimer = setInterval(() => {
+          if (!curSess || curSess.status !== 'active') return;
+          const rem = Math.max(0, nextQrAt - Date.now());
+          $('cdLabel').textContent = '二维码动态防代签中（超时自动失效）';
+          $('cdNum').textContent = `${Math.ceil(rem / 1000)}s 后刷新`;
+          $('cdBar').style.width = `${Math.min(100, (rem / ms) * 100)}%`;
+        }, 200);
+      }
+      function stopQrLoop() { clearInterval(qrTimer); clearInterval(cdTimer); qrTimer = null; cdTimer = null; }
+
+      async function updateSess(patch) {
+        await sbApi(`att_sessions?id=eq.${encodeURIComponent(curSess.id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+        Object.assign(curSess, patch);
+        renderState();
       }
 
-      function rotateToken() {
-        state.token = Math.random().toString(36).slice(2, 10).toUpperCase();
-        state.tokenIssuedAt = Date.now();
-        saveState(state);
-        renderQr();
-      }
-
-      function renderQr() {
-        if (state.status !== 'active') {
-          el.qrCanvas.classList.add('hidden');
-          el.qrPlaceholder.classList.remove('hidden');
-          el.qrUrlHint.textContent = '';
-          return;
-        }
-        const url = buildStudentUrl(state.token);
-        LocalQR.renderToCanvas(el.qrCanvas, url);
-        el.qrPlaceholder.classList.add('hidden');
-        el.qrCanvas.classList.remove('hidden');
-        el.qrUrlHint.textContent = `签到链接: ${url}`;
-      }
-
-      function stopTimers() {
-        clearInterval(refreshTimer);
-        clearInterval(tickTimer);
-        refreshTimer = null;
-        tickTimer = null;
-      }
-
-      function startTimers() {
-        stopTimers();
-        if (!state.token || Date.now() - state.tokenIssuedAt >= state.refreshInterval * 1000) {
-          rotateToken();
-        } else {
-          renderQr();
-        }
-        refreshTimer = setInterval(rotateToken, state.refreshInterval * 1000);
-        tickTimer = setInterval(() => {
-          if (state.status !== 'active') return;
-          const elapsed = (Date.now() - state.tokenIssuedAt) / 1000;
-          const rem = Math.max(0, state.refreshInterval - elapsed);
-          el.countdownLabel.textContent = '二维码将在以下时间后自动刷新';
-          el.countdownNum.textContent = `${rem.toFixed(1)}s`;
-          el.countdownBar.style.width = `${Math.max(0, (rem / state.refreshInterval) * 100)}%`;
-        }, 150);
-      }
-
-      function renderStatsAndTable() {
-        const total = Math.max(1, Number(state.totalStudents) || 60);
-        const checked = state.records.length;
-        const missing = Math.max(0, total - checked);
-        const rate = Math.min(100, Math.round((checked / total) * 100));
-
-        el.courseTitleDisplay.textContent = state.courseName;
-        el.sessionIdBadge.textContent = state.sessionId;
-        el.checkedCount.textContent = checked;
-        el.totalCountDisplay.textContent = total;
-        el.attendanceRate.textContent = `${rate}%`;
-        el.missingCount.textContent = missing;
-
-        const statusMap = {
-          idle: ['status-idle', '未开始'],
-          active: ['status-active', '签到中'],
-          paused: ['status-paused', '已暂停'],
-          ended: ['status-ended', '已结束']
-        };
-        const [cls, text] = statusMap[state.status] || statusMap.idle;
-        el.statusPill.className = `status-pill ${cls}`;
-        el.statusPill.innerHTML = state.status === 'active' ? `<span class="pulse-dot"></span>${text}` : text;
-
-        el.btnStart.classList.toggle('hidden', state.status === 'active' || state.status === 'paused');
-        el.btnPause.classList.toggle('hidden', state.status !== 'active');
-        el.btnResume.classList.toggle('hidden', state.status !== 'paused');
-        el.btnEnd.classList.toggle('hidden', state.status === 'idle' || state.status === 'ended');
-
-        if (state.status !== 'active') {
-          el.countdownLabel.textContent = state.status === 'paused' ? '签到已暂停' : '等待开始签到';
-          el.countdownNum.textContent = '--';
-          el.countdownBar.style.width = '0%';
-        }
-
-        const q = el.searchInput.value.trim().toLowerCase();
-        const list = q
-          ? state.records.filter(r => r.studentId.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
-          : state.records;
-
-        el.filteredCount.textContent = list.length;
-        if (!list.length) {
-          el.recordsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:32px;">暂无签到记录</td></tr>';
-          return;
-        }
-        el.recordsBody.innerHTML = list.map((r, idx) => `
-          <tr>
-            <td>${idx + 1}</td>
-            <td><strong>${escapeHtml(r.studentId)}</strong></td>
-            <td>${escapeHtml(r.name)}</td>
-            <td>${escapeHtml(fmtTime(r.ts))}</td>
-            <td><span class="badge ${r.manual ? 'badge-manual' : 'badge-qr'}">${r.manual ? '手动补录' : '扫码已签'}</span></td>
-          </tr>
-        `).join('');
-      }
-
-      el.inputCourseName.value = state.courseName;
-      el.inputTotalStudents.value = state.totalStudents;
-      el.inputRefreshInterval.value = state.refreshInterval;
-
-      el.btnApplyConfig.addEventListener('click', () => {
-        state.courseName = el.inputCourseName.value.trim() || '课堂扫码考勤';
-        state.totalStudents = Math.max(1, Number(el.inputTotalStudents.value) || 60);
-        state.refreshInterval = Math.min(60, Math.max(4, Number(el.inputRefreshInterval.value) || 8));
-        saveState(state);
-        renderStatsAndTable();
-        if (state.status === 'active') startTimers();
-        el.tickerText.textContent = '课程与刷新设置已更新';
-      });
-
-      el.btnStart.addEventListener('click', () => {
-        state.status = 'active';
-        state.sessionId = 'S' + Date.now().toString(36).toUpperCase().slice(-5);
-        state.records = [];
-        saveState(state);
-        renderStatsAndTable();
-        startTimers();
-        el.tickerText.textContent = `已开启【${state.courseName}】扫码签到`;
-      });
-
-      el.btnPause.addEventListener('click', () => {
-        state.status = 'paused';
-        stopTimers();
-        saveState(state);
-        renderQr();
-        renderStatsAndTable();
-        el.tickerText.textContent = '签到已暂停，当前二维码已停止刷新';
-      });
-
-      el.btnResume.addEventListener('click', () => {
-        state.status = 'active';
-        saveState(state);
-        renderStatsAndTable();
-        startTimers();
-        el.tickerText.textContent = '已恢复签到';
-      });
-
-      el.btnEnd.addEventListener('click', () => {
-        state.status = 'ended';
-        stopTimers();
-        saveState(state);
-        renderQr();
-        renderStatsAndTable();
-        el.tickerText.textContent = '本堂课签到已结束，请及时导出考勤表';
-      });
-
-      el.btnOpenManual.addEventListener('click', () => {
-        document.getElementById('manualId').value = '';
-        document.getElementById('manualName').value = '';
-        document.getElementById('manualModal').classList.remove('hidden');
-      });
-
-      el.btnSaveManual.addEventListener('click', () => {
-        const studentId = document.getElementById('manualId').value.trim();
-        const name = document.getElementById('manualName').value.trim();
-        if (!studentId || !name) return alert('请填写学号和姓名');
-        if (state.records.some(r => r.studentId === studentId)) return alert('该学号已在名单中');
-        state.records.unshift({ studentId, name, ts: Date.now(), manual: true });
-        saveState(state);
-        renderStatsAndTable();
-        el.tickerText.textContent = `已手动补录：${name}（${studentId}）`;
-        document.getElementById('manualModal').classList.add('hidden');
-      });
-
-      el.btnExportCsv.addEventListener('click', () => {
-        const rows = [['序号', '学号', '姓名', '签到时间', '方式']];
-        state.records.slice().reverse().forEach((r, i) => {
-          rows.push([i + 1, r.studentId, r.name, fmtTime(r.ts), r.manual ? '手动补录' : '扫码']);
+      // 应用设置 & 重置
+      $('btnApplyCfg').onclick = async () => {
+        await updateSess({
+          course_name: $('inCourse').value.trim() || '课堂考勤',
+          total_students: Math.max(1, Number($('inTotal').value) || 90),
+          refresh_interval: Math.max(5, Number($('inInterval').value) || 10),
+          strict_fp: $('inStrict').checked,
         });
-        const csv = '\uFEFF' + rows.map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${state.courseName}_${state.sessionId}_考勤表.csv`;
-        a.click();
-        URL.revokeObjectURL(a.href);
-      });
+        if (curSess.status === 'active') startQrLoop();
+      };
+      $('btnOpenReset').onclick = () => $('resetModal').classList.remove('hidden');
+      $('btnResetSettings').onclick = async () => {
+        const defTotal = roster.length > 0 ? roster.length : 90;
+        await updateSess({ course_name: '课堂考勤', total_students: defTotal, refresh_interval: 10, strict_fp: true });
+        if (curSess.status === 'active') startQrLoop();
+        closeModal('resetModal');
+      };
+      $('btnResetRecords').onclick = async () => {
+        if (!confirm('确定清空当前课堂的【全部签到记录】并重新开始吗？此操作不可撤销。')) return;
+        stopQrLoop();
+        await Promise.all([
+          sbApi(`att_records?session_id=eq.${encodeURIComponent(curSess.id)}`, { method: 'DELETE' }),
+          sbApi(`att_intercepts?session_id=eq.${encodeURIComponent(curSess.id)}`, { method: 'DELETE' }),
+          sbApi(`att_claims?session_id=eq.${encodeURIComponent(curSess.id)}`, { method: 'DELETE' }),
+        ]);
+        await updateSess({ status: 'idle' });
+        records = []; intercepts = []; renderState();
+        closeModal('resetModal');
+      };
 
-      el.btnFullscreen.addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen?.().catch(() => {});
-        } else {
-          document.exitFullscreen?.().catch(() => {});
+      // 导入名单逻辑（支持 UTF-8 与 Windows Excel GBK CSV 自动识别）
+      $('btnOpenRoster').onclick = () => {
+        $('inRosterText').value = roster.map((s) => `${s.studentId},${s.studentName}`).join('\n');
+        $('rosterPreviewStat').textContent = roster.length ? `当前名单 ${roster.length} 人` : '';
+        $('rosterModal').classList.remove('hidden');
+      };
+      $('inRosterText').oninput = () => {
+        const list = parseRosterText($('inRosterText').value);
+        $('rosterPreviewStat').textContent = `已识别 ${list.length} 人`;
+      };
+      $('inRosterFile').onchange = async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const buf = await file.arrayBuffer();
+        let text = '';
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+        catch (_) { text = new TextDecoder('gbk').decode(buf); }
+        $('inRosterText').value = text;
+        const list = parseRosterText(text);
+        $('rosterPreviewStat').textContent = `从文件识别 ${list.length} 人`;
+      };
+      $('btnClearRoster').onclick = async () => {
+        $('inRosterText').value = '';
+        $('rosterPreviewStat').textContent = '已清空';
+        await saveRosterForSession([]);
+        renderState();
+      };
+      $('btnSaveRoster').onclick = async () => {
+        const list = parseRosterText($('inRosterText').value);
+        if (!list.length && !confirm('未识别到有效“学号 姓名”行，确定清空名单吗？')) return;
+        await saveRosterForSession(list);
+        renderState();
+        closeModal('rosterModal');
+      };
+
+      // Tab 切换
+      $('tabBtnSigned').onclick = () => {
+        activeTab = 'signed';
+        $('tabBtnSigned').classList.add('active'); $('tabBtnAbsent').classList.remove('active');
+        $('signedTableWrap').classList.remove('hidden'); $('absentTableWrap').classList.add('hidden');
+      };
+      $('tabBtnAbsent').onclick = () => {
+        activeTab = 'absent';
+        $('tabBtnAbsent').classList.add('active'); $('tabBtnSigned').classList.remove('active');
+        $('absentTableWrap').classList.remove('hidden'); $('signedTableWrap').classList.add('hidden');
+      };
+
+      $('btnStart').onclick = async () => { await $('btnApplyCfg').onclick(); await updateSess({ status: 'active' }); startQrLoop(); };
+      $('btnPause').onclick = async () => { stopQrLoop(); await updateSess({ status: 'paused' }); };
+      $('btnResume').onclick = async () => { await updateSess({ status: 'active' }); startQrLoop(); };
+      $('btnEnd').onclick = async () => { if (confirm('确定结束本堂课签到吗？')) { stopQrLoop(); await updateSess({ status: 'ended' }); } };
+      $('btnNew').onclick = async () => {
+        const name = prompt('请输入新课堂名称：', $('inCourse').value || '课堂考勤');
+        if (!name) return;
+        stopQrLoop();
+        curSess = await createSess(name.trim(), Number($('inTotal').value) || 90);
+        roster = loadRosterForSession(curSess);
+        records = []; intercepts = []; renderState();
+      };
+
+      $('searchRec').oninput = renderStats;
+      $('btnFull').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen().catch(() => {}); };
+
+      $('btnOpenManual').onclick = () => { $('mErr').classList.add('hidden'); $('mId').value = ''; $('mName').value = ''; $('mNote').value = ''; $('manualModal').classList.remove('hidden'); };
+      $('btnConfirmManual').onclick = async () => {
+        const sid = $('mId').value.trim(), sname = $('mName').value.trim(), note = $('mNote').value.trim();
+        if (!sid || !sname) { $('mErr').textContent = '请填写学号和姓名'; $('mErr').classList.remove('hidden'); return; }
+        try {
+          await sbApi('att_records', {
+            method: 'POST',
+            body: JSON.stringify({
+              session_id: curSess.id, student_id: sid, student_name: sname,
+              method: 'manual', device_status: note ? `教师补录（${note}）` : '教师手动补录', checked_in_at: Date.now(),
+            }),
+          });
+          closeModal('manualModal'); await syncRecords();
+        } catch (err) { $('mErr').textContent = '该学号已在名单中或网络异常'; $('mErr').classList.remove('hidden'); }
+      };
+
+      // 导出 CSV / Excel（若有导入名单，自动附带未签到学生）
+      $('btnExport').onclick = () => {
+        const escC = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const rows = ['\uFEFF"学号","姓名","签到时间","设备状态标记"'];
+        records.forEach((r) => rows.push([r.student_id, r.student_name, fmtFull(r.checked_in_at), r.device_status].map(escC).join(',')));
+        if (roster.length) {
+          const signedSet = new Set(records.map((r) => r.student_id));
+          roster.filter((s) => !signedSet.has(s.studentId)).forEach((s) => {
+            rows.push([s.studentId, s.studentName, '--', '未签到'].map(escC).join(','));
+          });
         }
-      });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
+        a.download = `${curSess.course_name}_考勤表_${curSess.id}.csv`; a.click();
+      };
 
-      el.searchInput.addEventListener('input', renderStatsAndTable);
+      $('btnOpenSessions').onclick = async () => {
+        const rows = await sbApi('att_sessions?order=created_at.desc&limit=20');
+        $('sessList').innerHTML = rows.map((r) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border:1.5px solid ${r.id === curSess.id ? 'var(--pri)' : 'var(--bd)'};border-radius:10px;">
+            <div><b>${esc(r.course_name)}</b> <span class="badge b-blue">${r.id}</span><div style="font-size:12px;color:var(--muted);">${new Date(r.created_at).toLocaleString()}</div></div>
+            <button class="btn btn-pri btn-sm" onclick="window.__swS('${r.id}')">切换</button>
+          </div>`).join('');
+        $('sessionsModal').classList.remove('hidden');
+      };
+      window.__swS = async (id) => {
+        const rows = await sbApi(`att_sessions?id=eq.${encodeURIComponent(id)}`);
+        if (!rows.length) return;
+        stopQrLoop(); curSess = rows[0]; localStorage.setItem('ax_att_active_sid', id);
+        roster = loadRosterForSession(curSess);
+        await syncRecords(); renderState();
+        if (curSess.status === 'active') startQrLoop();
+        closeModal('sessionsModal');
+      };
 
-      renderStatsAndTable();
-      if (state.status === 'active') startTimers();
+      $('btnOpenIntercept').onclick = () => {
+        $('icList').innerHTML = intercepts.length ? intercepts.map((x) => `
+          <div style="padding:10px;border:1px solid var(--bd);border-radius:9px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;font-weight:700;"><span style="color:var(--err);">${esc(x.reason)}</span><span>${fmtTime(x.created_at)}</span></div>
+            <div>提交学号: <b>${esc(x.student_id)}</b> · 姓名: <b>${esc(x.student_name)}</b></div>
+          </div>`).join('') : '<div style="text-align:center;color:#64748b;padding:20px;">暂无拦截记录</div>';
+        $('interceptModal').classList.remove('hidden');
+      };
+
+      await loadInitial();
     }
 
-    // ==================== 学生端 ====================
-    function initStudent() {
-      const course = urlParams.get('c') || '课堂扫码考勤';
-      const sid = urlParams.get('sid') || '--';
-      const exp = Number(urlParams.get('exp') || 0);
-      const stuCourse = document.getElementById('stuCourseName');
-      const stuMeta = document.getElementById('stuMeta');
-      const stuBanner = document.getElementById('stuBanner');
-      const stuForm = document.getElementById('stuForm');
-      const stuId = document.getElementById('stuId');
-      const stuName = document.getElementById('stuName');
+    // ==================== 学生手机端 ====================
+    async function initStudent() {
+      const sid = params.get('s') || '', ts = Number(params.get('t')), nonce = params.get('n') || '', sig = params.get('k') || '';
+      const devId = getDeviceId(), devFP = getDeviceFP();
+      let claimToken = '';
 
-      stuCourse.textContent = course;
-      stuMeta.textContent = `场次编号：${sid}`;
+      function showRes(type, title, desc, retry = false) {
+        $('stuForm').classList.add('hidden'); $('stuHint').classList.add('hidden');
+        $('stuResBox').classList.remove('hidden', 'res-ok', 'res-err');
+        $('stuResBox').classList.add(type === 'ok' ? 'res-ok' : 'res-err');
+        $('stuResIco').textContent = type === 'ok' ? '✓' : '!';
+        $('stuResTitle').textContent = title; $('stuResDesc').textContent = desc;
+        $('btnStuRetry').classList.toggle('hidden', !retry);
+      }
 
-      const deviceLockKey = `stu_checked_${sid}`;
-      const lastProfileKey = 'stu_last_profile';
+      if (!sid || !Number.isFinite(ts) || !nonce || !sig) {
+        $('stuCourse').textContent = '二维码无效'; $('stuMeta').textContent = '参数缺失';
+        return showRes('err', '二维码已失效，请重新扫描大屏最新二维码', '请使用手机扫描教室大屏上的签到二维码');
+      }
 
       try {
-        const last = JSON.parse(localStorage.getItem(lastProfileKey) || 'null');
-        if (last?.studentId) stuId.value = last.studentId;
-        if (last?.name) stuName.value = last.name;
+        const svId = localStorage.getItem('ax_att_stu_id') || '', svName = localStorage.getItem('ax_att_stu_name') || '';
+        if (svId) $('stuId').value = svId; if (svName) $('stuName').value = svName;
+        if (svId && svName) $('stuAutoTip').classList.remove('hidden');
       } catch (_) {}
 
-      if (exp && Date.now() > exp) {
-        stuBanner.className = 'alert-box alert-error';
-        stuBanner.textContent = '当前二维码已过期，请扫描讲台大屏上的最新二维码。';
-        stuBanner.classList.remove('hidden');
-        return;
+      try {
+        const res = await sbApi('rpc/verify_qr', {
+          method: 'POST',
+          body: JSON.stringify({ p_sid: sid, p_ts: ts, p_nonce: nonce, p_sig: sig, p_device_id: devId, p_device_fp: devFP }),
+        });
+        if (!res.ok) {
+          $('stuCourse').textContent = '无法签到'; $('stuMeta').textContent = `课堂 ${sid || '--'}`;
+          return showRes('err', res.error, '请对准教室大屏重新扫描最新二维码');
+        }
+        claimToken = res.claim_token;
+        $('stuCourse').textContent = res.course_name;
+        $('stuMeta').textContent = `课堂 ${sid} · 验证通过，请提交`;
+        $('stuForm').classList.remove('hidden');
+        if (res.existing) {
+          $('stuHint').classList.remove('hidden');
+          $('stuHint').textContent = `提示：当前手机已为 ${res.existing.student_name}（${res.existing.student_id}）完成本堂课签到。`;
+        }
+      } catch (err) {
+        $('stuCourse').textContent = '网络连接异常'; $('stuMeta').textContent = '请检查手机网络';
+        return showRes('err', '连接签到服务器失败', err.message, true);
       }
 
-      const alreadySigned = localStorage.getItem(deviceLockKey);
-      if (alreadySigned) {
-        stuBanner.className = 'alert-box alert-warning';
-        stuBanner.textContent = `当前设备已在本堂课完成签到（${alreadySigned}），请勿重复或帮他人代签。`;
-        stuBanner.classList.remove('hidden');
-        return;
-      }
-
-      stuForm.classList.remove('hidden');
-
-      stuForm.addEventListener('submit', (e) => {
+      $('stuForm').onsubmit = async (e) => {
         e.preventDefault();
-        const idVal = stuId.value.trim();
-        const nameVal = stuName.value.trim();
-        if (!idVal || !nameVal) return;
-
+        $('stuErr').classList.add('hidden');
+        const stuId = $('stuId').value.trim(), stuName = $('stuName').value.trim();
+        if (!stuId || !stuName) return;
+        $('btnStuSub').disabled = true; $('btnStuSub').textContent = '提交中...';
         try {
-          localStorage.setItem(lastProfileKey, JSON.stringify({ studentId: idVal, name: nameVal }));
-          localStorage.setItem(deviceLockKey, `${nameVal} (${idVal})`);
-        } catch (_) {}
-
-        stuForm.classList.add('hidden');
-        stuBanner.className = 'alert-box alert-success';
-        stuBanner.textContent = `签到已提交：${nameVal}（${idVal}），时间 ${fmtTime(Date.now())}。`;
-        stuBanner.classList.remove('hidden');
-      });
+          const res = await sbApi('rpc/submit_attendance', {
+            method: 'POST',
+            body: JSON.stringify({
+              p_sid: sid, p_claim_token: claimToken, p_student_id: stuId,
+              p_student_name: stuName, p_device_id: devId, p_device_fp: devFP,
+            }),
+          });
+          if (!res.ok) {
+            $('stuErr').textContent = res.error; $('stuErr').classList.remove('hidden');
+            $('btnStuSub').disabled = false; $('btnStuSub').textContent = '提交签到';
+            return;
+          }
+          try { localStorage.setItem('ax_att_stu_id', stuId); localStorage.setItem('ax_att_stu_name', stuName); } catch (_) {}
+          showRes('ok', '签到成功！', `${stuName}（${stuId}）已于 ${fmtTime(res.checked_in_at)} 完成签到`);
+        } catch (err) {
+          $('stuErr').textContent = '网络繁忙，请再点一次提交：' + err.message;
+          $('stuErr').classList.remove('hidden');
+          $('btnStuSub').disabled = false; $('btnStuSub').textContent = '提交签到';
+        }
+      };
     }
   </script>
 </body>
